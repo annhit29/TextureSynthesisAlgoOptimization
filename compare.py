@@ -7,7 +7,7 @@ MSE should be 0.
 
 Max absolute diff should be 0.
 
-diff.png will be all-black if both output images are identical.
+diff.jpg will be all-black if both output images are identical.
 """
 def mse(a, b):
     return np.mean((a.astype(float) - b.astype(float))**2)
@@ -26,10 +26,11 @@ if __name__ == "__main__":
 
     # Save a visual “difference map”:
     diff = np.abs(error).astype(np.uint8)
-    Image.fromarray(diff, mode="L").save("diff.png")
-    print("Wrote difference image to diff.png")
+    Image.fromarray(diff, mode="L").save("diff.jpg")
+    print("Wrote difference image to diff.jpg")
 
 # python3 compare.py output.jpg output_c.jpg 
-# MSE: 2029.273681640625
-# Max absolute diff: 201
-# Wrote difference image to diff.png
+
+# MSE: 2007.785400390625
+# Max absolute diff: 182
+# Wrote difference image to diff.jpg

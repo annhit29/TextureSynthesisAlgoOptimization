@@ -2,6 +2,9 @@ import numpy as np
 from matplotlib import pyplot as plt
 from tqdm import tqdm
 
+import os
+from PIL import Image
+
 kernel = (
     1
     / 256
@@ -64,8 +67,23 @@ def find_best_match(Ga, Gs, L, xs, ys):
 
 
 def texture_synthesis(Ia, outputSize, pyramidLevels):
-    # initialize Is as white noise
-    Is = np.random.randint(0, 255, (outputSize, outputSize))
+
+    """
+    Fixe Is for testing purpose:
+    """
+    # # initialize Is as white noise
+    # Is = np.random.randint(0, 255, (outputSize, outputSize)) #todo: store this output in a file and test it for snth.c too 
+    
+    # initialize Is: if there's an initial_noise.jpg, load that; otherwise random
+    if os.path.exists("initial_noise.jpg"):
+        # load the same fixed noise you pre-generated
+        Is = np.array(Image.open("initial_noise.jpg").convert("L"))
+        assert Is.shape == (outputSize, outputSize), \
+            f"initial_noise.jpg must be {outputSize}x{outputSize}"
+    else:
+        # fresh random noise
+        Is = np.random.randint(0, 255, (outputSize, outputSize))
+    
     print("Building pyramids...")
     Gs = gaussian_pyramid(Is, pyramidLevels)
     Ga = gaussian_pyramid(Ia, pyramidLevels)

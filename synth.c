@@ -1,6 +1,3 @@
-// texture_synth.c
-// plain-C port of the Python texture_synthesis example (no optimizations)
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,6 +8,8 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 // third-party library https://github.com/nothings/stb
+#include <stdbool.h>
+#include <sys/stat.h>
 
 #define INPUT_SIZE    64    // cropping size of the source texture
 #define OUTPUT_SIZE  128    // size of the synthesized output
@@ -171,14 +170,45 @@ static void find_best_match(
     *out_y = by;
 }
 
+// helper to test file existence
+static bool file_exists(const char *path) {
+    struct stat st;
+    return stat(path, &st) == 0;
+}
+
 // The main texture‐synthesis routine.
 // Ia: input texture (size×size), levels; OUTPUT_SIZE is used for the white‐noise init.
 static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     // 1) init white noise of size outputSize
-    int *Is = alloc_int_buf(outputSize, outputSize);
-    srand((unsigned)time(NULL));
-    for (int i = 0; i < outputSize*outputSize; i++)
-        Is[i] = rand() % 256;
+    // int *Is = alloc_int_buf(outputSize, outputSize);
+    // srand((unsigned)time(NULL));
+    // for (int i = 0; i < outputSize*outputSize; i++)
+    //     Is[i] = rand() % 256;
+    int *Is = NULL;
+
+    if (file_exists("initial_noise.jpg")) {
+        // load the fixed noise
+        int w0, h0, c0;
+        unsigned char *noise = stbi_load("initial_noise.jpg", &w0, &h0, &c0, 1);
+        if (!noise || w0!=outputSize || h0!=outputSize) {
+            fprintf(stderr,
+              "Error: initial_noise.jpg must be %dx%d grayscale\n",
+              outputSize, outputSize);
+            exit(1);
+        }
+        printf("Using initial_noise.jpg as input noise\n");
+        Is = alloc_int_buf(outputSize, outputSize);
+        for (int i = 0; i < outputSize*outputSize; i++)
+            Is[i] = noise[i];
+        stbi_image_free(noise);
+    }
+    else {
+        // generate fresh random noise
+        Is = alloc_int_buf(outputSize, outputSize);
+        srand((unsigned)time(NULL));
+        for (int i = 0; i < outputSize*outputSize; i++)
+            Is[i] = rand() % 256;
+    }
 
     // 2) make pyramids
     int wa[LEVELS], ha[LEVELS];
@@ -199,82 +229,16 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     }
 
     // the final synthesized image is Gs[0]
-    // (you may wish to free all other levels here)
     return Gs[0];
 }
 
-// int main(int argc, char **argv) {
-//     if (argc != 3) {
-//         fprintf(stderr, "Need three arguments: coz usage: %s input1.jpg output_c.jpg\n", argv[0]);
-//         return 1;
-//     }
-
-//     int w, h, channels;
-//     // unsigned char *img = stbi_load(argv[1], &w, &h, &channels, 3);
-//     // Load image as floats in [0..1] to mirror matplotlib.imread behavior
-//     float *fimg = stbi_loadf(argv[1], &w, &h, &channels, 3);
-//     if (!fimg) {
-//         fprintf(stderr, "Error loading %s\n", argv[1]);
-//         return 1;
-//     }
-//     if (w < INPUT_SIZE || h < INPUT_SIZE) {
-//         fprintf(stderr, "Input must be at least %dx%d\n", INPUT_SIZE, INPUT_SIZE);
-//         // stbi_image_free(img);
-//         stbi_image_free(fimg);
-//         return 1;
-//     }
-
-//     // Crop to INPUT_SIZE×INPUT_SIZE and convert to grayscale ints
-//     int *Ia = alloc_int_buf(INPUT_SIZE, INPUT_SIZE);
-//     for (int i = 0; i < INPUT_SIZE; i++) {
-//         for (int j = 0; j < INPUT_SIZE; j++) {
-//             int idx = (i*w + j)*3;
-//             int gray = (fimg[idx] + fimg[idx+1] + fimg[idx+2]) / 3;
-//             Ia[i*INPUT_SIZE + j] = gray;
-//         }
-//     }
-//     stbi_image_free(fimg);
-//     // // Crop and convert to grayscale ints exactly like Python's .mean(...).astype(int)
-//     // int *Ia = alloc_int_buf(INPUT_SIZE, INPUT_SIZE);
-//     // for (int i = 0; i < INPUT_SIZE; i++) {
-//     //     for (int j = 0; j < INPUT_SIZE; j++) {
-//     //         int idx = (i*w + j)*3;
-//     //         float r = fimg[idx + 0];
-//     //         float g = fimg[idx + 1];
-//     //         float b = fimg[idx + 2];
-//     //         Ia[i*INPUT_SIZE + j] = (int)((r + g + b) / 3.0f);
-//     //     }
-//     // }
-//     stbi_image_free(fimg);
-
-//     // Synthesize
-//     int *out = texture_synthesis(Ia, INPUT_SIZE, OUTPUT_SIZE, LEVELS);
-
-//     // Convert to unsigned char and write PNG
-//     unsigned char *out8 = malloc(OUTPUT_SIZE*OUTPUT_SIZE);
-//     for (int i = 0; i < OUTPUT_SIZE*OUTPUT_SIZE; i++)
-//         out8[i] = (unsigned char)out[i];
-
-//     if (!stbi_write_png(argv[2], OUTPUT_SIZE, OUTPUT_SIZE, 1, out8, OUTPUT_SIZE)) {
-//         fprintf(stderr, "Error writing %s\n", argv[2]);
-//         return 1;
-//     }
-//     printf("Wrote synthesized texture to %s\n", argv[2]);
-
-//     free(Ia);
-//     free(out8);
-//     // (you can free all pyramid levels here if desired)
-//     return 0;
-// }
-
 int main(int argc, char **argv) {
     if (argc != 3) {
-        fprintf(stderr, "Usage: %s input.jpg output.png\n", argv[0]);
+        fprintf(stderr, "Usage: %s input.jpg output.jpg\n", argv[0]);
         return 1;
     }
 
     int w, h, channels;
-    // Load image as 8-bit per channel
     unsigned char *img = stbi_load(argv[1], &w, &h, &channels, 3);
     if (!img) {
         fprintf(stderr, "Error loading %s\n", argv[1]);
@@ -291,24 +255,21 @@ int main(int argc, char **argv) {
     for (int i = 0; i < INPUT_SIZE; i++) {
         for (int j = 0; j < INPUT_SIZE; j++) {
             int idx = (i*w + j)*3;
-            int r = img[idx + 0];
-            int g = img[idx + 1];
-            int b = img[idx + 2];
-            Ia[i*INPUT_SIZE + j] = (r + g + b) / 3;
+            int gray = (img[idx] + img[idx+1] + img[idx+2]) / 3;
+            Ia[i*INPUT_SIZE + j] = gray;
         }
     }
     stbi_image_free(img);
 
-    // Run synthesis
+    // Synthesize
     int *out = texture_synthesis(Ia, INPUT_SIZE, OUTPUT_SIZE, LEVELS);
 
-    // Convert to unsigned char and write PNG or JPG?? //todo
-    unsigned char *out8 = malloc(OUTPUT_SIZE * OUTPUT_SIZE);
-    if (!out8) { perror("malloc"); exit(1); }
+    // Convert to unsigned char and write jpg
+    unsigned char *out8 = malloc(OUTPUT_SIZE*OUTPUT_SIZE);
     for (int i = 0; i < OUTPUT_SIZE*OUTPUT_SIZE; i++)
         out8[i] = (unsigned char)out[i];
 
-    if (!stbi_write_png(argv[2], OUTPUT_SIZE, OUTPUT_SIZE, 1, out8, OUTPUT_SIZE)) {
+    if (!stbi_write_jpg(argv[2], OUTPUT_SIZE, OUTPUT_SIZE, 1, out8, OUTPUT_SIZE)) {
         fprintf(stderr, "Error writing %s\n", argv[2]);
         return 1;
     }
@@ -321,4 +282,4 @@ int main(int argc, char **argv) {
 
 // use C99 version, the recommanded version.
 // gcc -std=c99 -O0 -o synth synth.c -lm
-// ./synth input1.jpg output.png
+// ./synth input1.jpg output_c.jpg
