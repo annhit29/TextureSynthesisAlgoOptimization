@@ -13,7 +13,7 @@
 
 #define INPUT_SIZE    64    // cropping size of the source texture
 #define OUTPUT_SIZE  128    // size of the synthesized output
-#define LEVELS        5     // number of pyramid levels
+#define LEVELS         5    // number of pyramid levels
 
 // 5×5 Gaussian kernel normalized by 1/256
 static const double kernel[5][5] = {
@@ -211,8 +211,8 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     }
 
     // 2) make pyramids
-    int wa[LEVELS], ha[LEVELS];
-    int ws[LEVELS], hs[LEVELS];
+    int wa[levels], ha[levels];
+    int ws[levels], hs[levels];
     int **Ga = gaussian_pyramid(Ia,        size, levels, wa, ha);
     int **Gs = gaussian_pyramid(Is, outputSize, levels, ws, hs);
 
@@ -232,53 +232,53 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     return Gs[0];
 }
 
-int main(int argc, char **argv) {
-    if (argc != 3) {
-        fprintf(stderr, "Usage: %s input.jpg output.jpg\n", argv[0]);
-        return 1;
-    }
+// int main(int argc, char **argv) {
+//     if (argc != 3) {
+//         fprintf(stderr, "Usage: %s input.jpg output.jpg\n", argv[0]);
+//         return 1;
+//     }
 
-    int w, h, channels;
-    unsigned char *img = stbi_load(argv[1], &w, &h, &channels, 3);
-    if (!img) {
-        fprintf(stderr, "Error loading %s\n", argv[1]);
-        return 1;
-    }
-    if (w < INPUT_SIZE || h < INPUT_SIZE) {
-        fprintf(stderr, "Input must be at least %dx%d\n", INPUT_SIZE, INPUT_SIZE);
-        stbi_image_free(img);
-        return 1;
-    }
+//     int w, h, channels;
+//     unsigned char *img = stbi_load(argv[1], &w, &h, &channels, 3);
+//     if (!img) {
+//         fprintf(stderr, "Error loading %s\n", argv[1]);
+//         return 1;
+//     }
+//     if (w < INPUT_SIZE || h < INPUT_SIZE) {
+//         fprintf(stderr, "Input must be at least %dx%d\n", INPUT_SIZE, INPUT_SIZE);
+//         stbi_image_free(img);
+//         return 1;
+//     }
 
-    // Crop to INPUT_SIZE×INPUT_SIZE and convert to grayscale ints
-    int *Ia = alloc_int_buf(INPUT_SIZE, INPUT_SIZE);
-    for (int i = 0; i < INPUT_SIZE; i++) {
-        for (int j = 0; j < INPUT_SIZE; j++) {
-            int idx = (i*w + j)*3;
-            int gray = (img[idx] + img[idx+1] + img[idx+2]) / 3;
-            Ia[i*INPUT_SIZE + j] = gray;
-        }
-    }
-    stbi_image_free(img);
+//     // Crop to INPUT_SIZE×INPUT_SIZE and convert to grayscale ints
+//     int *Ia = alloc_int_buf(INPUT_SIZE, INPUT_SIZE);
+//     for (int i = 0; i < INPUT_SIZE; i++) {
+//         for (int j = 0; j < INPUT_SIZE; j++) {
+//             int idx = (i*w + j)*3;
+//             int gray = (img[idx] + img[idx+1] + img[idx+2]) / 3;
+//             Ia[i*INPUT_SIZE + j] = gray;
+//         }
+//     }
+//     stbi_image_free(img);
 
-    // Synthesize
-    int *out = texture_synthesis(Ia, INPUT_SIZE, OUTPUT_SIZE, LEVELS);
+//     // Synthesize
+//     int *out = texture_synthesis(Ia, INPUT_SIZE, OUTPUT_SIZE, LEVELS);
 
-    // Convert to unsigned char and write jpg
-    unsigned char *out8 = malloc(OUTPUT_SIZE*OUTPUT_SIZE);
-    for (int i = 0; i < OUTPUT_SIZE*OUTPUT_SIZE; i++)
-        out8[i] = (unsigned char)out[i];
+//     // Convert to unsigned char and write jpg
+//     unsigned char *out8 = malloc(OUTPUT_SIZE*OUTPUT_SIZE);
+//     for (int i = 0; i < OUTPUT_SIZE*OUTPUT_SIZE; i++)
+//         out8[i] = (unsigned char)out[i];
 
-    if (!stbi_write_jpg(argv[2], OUTPUT_SIZE, OUTPUT_SIZE, 1, out8, OUTPUT_SIZE)) {
-        fprintf(stderr, "Error writing %s\n", argv[2]);
-        return 1;
-    }
-    printf("Wrote synthesized texture to %s\n", argv[2]);
+//     if (!stbi_write_jpg(argv[2], OUTPUT_SIZE, OUTPUT_SIZE, 1, out8, OUTPUT_SIZE)) {
+//         fprintf(stderr, "Error writing %s\n", argv[2]);
+//         return 1;
+//     }
+//     printf("Wrote synthesized texture to %s\n", argv[2]);
 
-    free(Ia);
-    free(out8);
-    return 0;
-}
+//     free(Ia);
+//     free(out8);
+//     return 0;
+// }
 
 // use C99 version, the recommanded version.
 // gcc -std=c99 -O0 -o synth synth.c -lm

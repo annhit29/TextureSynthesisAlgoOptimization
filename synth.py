@@ -77,6 +77,7 @@ def texture_synthesis(Ia, outputSize, pyramidLevels):
     # initialize Is: if there's an initial_noise.jpg, load that; otherwise random
     if os.path.exists("initial_noise.jpg"):
         # load the same fixed noise you pre-generated
+        print("Use predefined initial_noise.jpg...")
         Is = np.array(Image.open("initial_noise.jpg").convert("L"))
         assert Is.shape == (outputSize, outputSize), \
             f"initial_noise.jpg must be {outputSize}x{outputSize}"
