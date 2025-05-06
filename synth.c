@@ -92,10 +92,12 @@ static int build_neighborhood(
 ) {
     // relative offsets for the 5×5 lower‐neighborhood (as in Python code)
     const int neigh[][2] = {
-        {-1,-1},{-1, 0},{-1, 1},{-1, 2},
-        { 0,-1}
+        {-2,-2},{-2,-1},{-2, 0},{-2, 1},{-2, 2},
+        {-1,-2},{-1,-1},{-1, 0},{-1, 1},{-1, 2},
+        { 0,-2},{ 0,-1}
     };
-    const int neigh_n = 5;
+    const int neigh_w = 5;
+    const int neigh_n = (2*neigh_w) + (neigh_w/2);
 
     // offsets for 3×3 upper‐neighborhood
     int up_n = 0;
@@ -149,13 +151,13 @@ static void find_best_match(
     int *out_x, int *out_y
 ) {
     // build target neighborhood Ns
-    int Ns[14];
+    int Ns[21];
     int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
 
     double bestC = 1e300;
     int bx = 0, by = 0;
     int H = ha[L], W = wa[L];
-    int Na[14];
+    int Na[21];
     for (int x = 0; x < H; x++) {
         for (int y = 0; y < W; y++) {
             int nNa = build_neighborhood(Ga, wa, ha, levels, L, x, y, Na);
