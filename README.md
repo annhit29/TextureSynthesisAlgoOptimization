@@ -9,11 +9,16 @@ This is a python implementation for Fast Texture synthesis using Tree-structured
 - matplotlib
 - tqdm
 
+# Create new optimization version
+1. Copy & rename the folder Z_OPTIMIZATION_FOLDER
+2. Replace the synth.c file with the previous version you want to improve on 
+3. Define a flag for this version in the timing.c file
+
 # Timing & measurements
-1. Go to directory of optimization version
-2. Compile: 
+1. Go to directory of optimization version (Make sure you run the compile & run commands from there!!!!)
+2. Compile: (Run without flag for baseline implementation.)
 ```
-gcc -std=c99 -O0 -DOPT_ZERO -o timing ../timing/timing.c -lm 
+gcc -std=c99 -O0 -D<FLAG_FOR_SYNTH_VER> -o timing ../timing/timing.c -lm 
 ```
 3. Run: 
 ```
