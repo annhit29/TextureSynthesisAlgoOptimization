@@ -5,8 +5,8 @@
 // #define TEXTURE_SYNTHESIS "../baseline/synth.c" 
 // #include TEXTURE_SYNTHESIS
 
-#ifdef OPT_ZERO
-    #include "../opt_ZERO/synth.c"
+#ifdef OPT_0
+    #include "../opt_0/synth.c"
 #else
     #include "../baseline/synth.c" 
 #endif
