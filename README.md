@@ -9,6 +9,17 @@ This is a python implementation for Fast Texture synthesis using Tree-structured
 - matplotlib
 - tqdm
 
+# Timing & measurements
+1. Go to directory of optimization version
+2. Compile: 
+```
+gcc -std=c99 -O0 -DOPT_ZERO -o timing ../timing/timing.c -lm 
+```
+3. Run: 
+```
+./timing ../inputs/input_textures/<input>.jpg outputs/<output>.jpg
+```
+
 # Tests
 ## Test1: Test if the output of synth.py and synth.c is equal
 1. Generate a fixed “initial_noise.jpg” from Python, which is our `Is` value

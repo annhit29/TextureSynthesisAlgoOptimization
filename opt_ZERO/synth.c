@@ -4,9 +4,9 @@
 #include <math.h>
 #include <time.h>
 #define STB_IMAGE_IMPLEMENTATION
-#include "stb_image.h"
+#include "../include/stb_image.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "stb_image_write.h"
+#include "../include/stb_image_write.h"
 // third-party library https://github.com/nothings/stb
 #include <stdbool.h>
 #include <sys/stat.h>
@@ -188,10 +188,10 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     //     Is[i] = rand() % 256;
     int *Is = NULL;
 
-    if (file_exists("initial_noise.jpg")) {
+    if (file_exists("../inputs/initial_noise.jpg")) {
         // load the fixed noise
         int w0, h0, c0;
-        unsigned char *noise = stbi_load("initial_noise.jpg", &w0, &h0, &c0, 1);
+        unsigned char *noise = stbi_load("../inputs/initial_noise.jpg", &w0, &h0, &c0, 1);
         if (!noise || w0!=outputSize || h0!=outputSize) {
             fprintf(stderr,
               "Error: initial_noise.jpg must be %dx%d grayscale\n",
@@ -285,3 +285,10 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 // use C99 version, the recommanded version.
 // gcc -std=c99 -O0 -o synth synth.c -lm
 // ./synth input1.jpg output_c.jpg
+// ./synth ../inputs/input_textures/input1.jpg outputs/output_c.jpg
+
+
+
+
+// gcc -std=c99 -O0 -o timing ../timing/timing.c -lm
+// ./timing ../inputs/input_textures/input1.jpg outputs/output.jpg
