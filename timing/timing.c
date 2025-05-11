@@ -9,7 +9,7 @@
 #ifdef OPT_0
     #include "../opt_0/synth.c"
 #else
-    #include "../baseline/synth.c" 
+    #include "../baseline/synth_color.c" 
 #endif
 
 // #define DEBUG
@@ -30,10 +30,10 @@ int output_sizes[] = {OUTPUT_SIZES};
 #define MEASUREMENTS_DIR "measurements/"
 
 
-typedef int *(*synth_func)(int *Ia, int size, int outputSize, int levels);
+typedef int *(*synth_func)(int *Ia, int size, int outputSize, int channels, int levels);
 
 
-double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, int levels) {
+double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, int channels, int levels) {
     double cycles = 0.;
     long num_runs = 1; // 100
     double multiplier = 1;
@@ -47,7 +47,7 @@ double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, i
         num_runs = num_runs * multiplier;
         start = start_tsc();
         for (size_t i = 0; i < num_runs; i++) {
-            synth(Ia, inputSize, outputSize, levels); 
+            synth(Ia, inputSize, outputSize, channels, levels); 
         }
         end = stop_tsc(start);
 
@@ -65,7 +65,7 @@ double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, i
 
         start = start_tsc();
         for (size_t i = 0; i < num_runs; ++i) {
-            synth(Ia, inputSize, outputSize, levels);           
+            synth(Ia, inputSize, outputSize, channels, levels);           
         }
         end = stop_tsc(start);
 
@@ -85,7 +85,7 @@ void measurements_tsc(int *Ia, FILE *file) {
     size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
     for(size_t o = 0; o < output_sizes_len; o++) {
         int outputSize = output_sizes[o];
-        double cycles = perf_test_tsc(&texture_synthesis, Ia, INPUT_SIZE, outputSize, LEVELS);
+        double cycles = perf_test_tsc(&texture_synthesis, Ia, INPUT_SIZE, outputSize, CHANNELS, LEVELS);
         fprintf(file, ", %lf", cycles);
     }
     fprintf(file, "\n"); 
@@ -130,6 +130,7 @@ int main(int argc, char **argv) {
     // open input & check minimum input size
     int w, h, channels;
     unsigned char *img = stbi_load(argv[1], &w, &h, &channels, 3);
+    printf("Loaded %s (%dx%d, channels: %d)\n", argv[1], w, h, channels);
     if (!img) {
         fprintf(stderr, "Error loading %s\n", argv[1]);
         return 1;
@@ -141,27 +142,28 @@ int main(int argc, char **argv) {
     }
 
     // Crop to INPUT_SIZE×INPUT_SIZE and convert to grayscale ints
-    int *Ia = alloc_int_buf(INPUT_SIZE, INPUT_SIZE);
+    int *Ia = alloc_int_buf(INPUT_SIZE, INPUT_SIZE, CHANNELS);
     for (int i = 0; i < INPUT_SIZE; i++) {
         for (int j = 0; j < INPUT_SIZE; j++) {
-            int idx = (i*w + j)*3;
-            int gray = (img[idx] + img[idx+1] + img[idx+2]) / 3;
-            Ia[i*INPUT_SIZE + j] = gray;
+            for (int c = 0; c < channels; c++) {
+                int idx = pixel_to_idx(i, j, INPUT_SIZE, c);
+                Ia[idx] = img[idx];
+            }
         }
     }
     stbi_image_free(img);
 
     // Synthesize
     int output_size = output_sizes[0]; 
-    int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, LEVELS);
+    int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, CHANNELS, LEVELS);
 
 
     // Convert to unsigned char and write jpg
-    unsigned char *out8 = malloc(output_size*output_size);
-    for (int i = 0; i < output_size*output_size; i++)
+    unsigned char *out8 = malloc(output_size*output_size*CHANNELS);
+    for (int i = 0; i < output_size*output_size*CHANNELS; i++)
         out8[i] = (unsigned char)out[i];
 
-    if (!stbi_write_jpg(argv[2], output_size, output_size, 1, out8, output_size)) {
+    if (!stbi_write_jpg(argv[2], output_size, output_size, CHANNELS, out8, output_size)) {
         fprintf(stderr, "Error writing %s\n", argv[2]);
         return 1;
     }

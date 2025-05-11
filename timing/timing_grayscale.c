@@ -1,0 +1,182 @@
+#include "tsc_x86.h"
+#include <string.h>
+
+// #include "../synth.c"
+
+// #define TEXTURE_SYNTHESIS "../baseline/synth.c" 
+// #include TEXTURE_SYNTHESIS
+
+#ifdef OPT_0
+    #include "../opt_0/synth.c"
+#else
+    #include "../baseline/synth.c" 
+#endif
+
+// #define DEBUG
+#ifdef DEBUG
+    #define OUTPUT_SIZES 96
+#else
+    #define OUTPUT_SIZES 96, 128, 160, 192, 224, 256
+#endif
+
+
+int output_sizes[] = {OUTPUT_SIZES};
+
+
+#define CYCLES_REQUIRED 1e8
+#define REP 10
+#define MEASUREMENTS_DIR "measurements/"
+
+
+typedef int *(*synth_func)(int *Ia, int size, int outputSize, int levels);
+
+
+double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, int levels) {
+    double cycles = 0.;
+    long num_runs = 1; // 100
+    double multiplier = 1;
+    myInt64 start, end;
+
+    // Warm-up phase: we determine a number of executions that allows
+    // the code to be executed for at least CYCLES_REQUIRED cycles.
+    // This helps excluding timing overhead when measuring small runtimes.
+    do {
+        printf("num_runs: %ld, multiplier: %lf, cycles so far: %lf\n", num_runs, multiplier, cycles);
+        num_runs = num_runs * multiplier;
+        start = start_tsc();
+        for (size_t i = 0; i < num_runs; i++) {
+            synth(Ia, inputSize, outputSize, levels); 
+        }
+        end = stop_tsc(start);
+
+        cycles = (double)end;
+        multiplier = (CYCLES_REQUIRED) / (cycles);
+
+    } while (multiplier > 2);
+
+
+    // Actual performance measurements repeated REP times.
+    // We simply store all results and compute medians during post-processing.
+    printf("Run %d x %ld times for measurements...\n", REP, num_runs);
+    double total_cycles = 0;
+    for (size_t j = 0; j < REP; j++) {
+
+        start = start_tsc();
+        for (size_t i = 0; i < num_runs; ++i) {
+            synth(Ia, inputSize, outputSize, levels);           
+        }
+        end = stop_tsc(start);
+
+        cycles = ((double)end) / num_runs;
+        total_cycles += cycles;
+    }
+    total_cycles /= REP;
+
+    cycles = total_cycles;
+    return  cycles; 
+}
+
+
+
+void measurements_tsc(int *Ia, FILE *file) {
+    fprintf(file, "tsc_x86"); 
+    size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
+    for(size_t o = 0; o < output_sizes_len; o++) {
+        int outputSize = output_sizes[o];
+        double cycles = perf_test_tsc(&texture_synthesis, Ia, INPUT_SIZE, outputSize, LEVELS);
+        fprintf(file, ", %lf", cycles);
+    }
+    fprintf(file, "\n"); 
+}
+
+void vary_output_size(int *Ia, char *file_name_measurements) {
+    FILE *file; 
+    char *filepath = malloc(strlen(MEASUREMENTS_DIR) + strlen(file_name_measurements) + 5); 
+    strcpy(filepath, MEASUREMENTS_DIR); 
+    strcat(filepath, file_name_measurements); 
+    strcat(filepath, ".csv");
+    file = fopen(filepath, "w+");
+
+    size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
+    
+    // print CSV header line
+    fprintf(file, "Output Size");
+    for (int i = 0; i < output_sizes_len; i++) {
+        fprintf(file, ", %d", output_sizes[i]);
+    }
+    fprintf(file, "\n");
+
+    measurements_tsc(Ia, file);
+    fclose(file);
+
+}
+
+
+
+
+// argv[1]: input.jpg
+// argv[2]: output.jpg
+// argv[3]: measurements_filename (without `.csv`-suffix)
+int main(int argc, char **argv) {
+    // Check arguments
+    if (argc != 3 && argc != 4) {
+        fprintf(stderr, "Usage: %s input.jpg output.jpg\n", argv[0]);
+        return 1;
+    }
+
+    // INPUT IMAGE --> Ia
+    // open input & check minimum input size
+    int w, h, channels;
+    unsigned char *img = stbi_load(argv[1], &w, &h, &channels, 3);
+    if (!img) {
+        fprintf(stderr, "Error loading %s\n", argv[1]);
+        return 1;
+    }
+    if (w < INPUT_SIZE || h < INPUT_SIZE) {
+        fprintf(stderr, "Input must be at least %dx%d\n", INPUT_SIZE, INPUT_SIZE);
+        stbi_image_free(img);
+        return 1;
+    }
+
+    // Crop to INPUT_SIZE×INPUT_SIZE and convert to grayscale ints
+    int *Ia = alloc_int_buf(INPUT_SIZE, INPUT_SIZE);
+    for (int i = 0; i < INPUT_SIZE; i++) {
+        for (int j = 0; j < INPUT_SIZE; j++) {
+            int idx = (i*w + j)*3;
+            int gray = (img[idx] + img[idx+1] + img[idx+2]) / 3;
+            Ia[i*INPUT_SIZE + j] = gray;
+        }
+    }
+    stbi_image_free(img);
+
+    // Synthesize
+    int output_size = output_sizes[0]; 
+    int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, LEVELS);
+
+
+    // Convert to unsigned char and write jpg
+    unsigned char *out8 = malloc(output_size*output_size);
+    for (int i = 0; i < output_size*output_size; i++)
+        out8[i] = (unsigned char)out[i];
+
+    if (!stbi_write_jpg(argv[2], output_size, output_size, 1, out8, output_size)) {
+        fprintf(stderr, "Error writing %s\n", argv[2]);
+        return 1;
+    }
+    printf("Wrote synthesized texture to %s\n", argv[2]);
+    // printf("%lf cycles\n", perf);
+
+    // Measure time
+    if (argv[3]) {
+        vary_output_size(Ia, argv[3]);
+    }
+
+
+    free(Ia);
+    free(out8);
+    return 0;
+}
+
+
+
+
