@@ -2,7 +2,7 @@ import numpy as np
 from PIL import Image
 
 np.random.seed(0)
-noise = np.random.randint(0, 255, (128,128), dtype=np.uint8)
+noise = np.random.randint(0, 255, (256,256), dtype=np.uint8)
 
 # Save via Pillow
 Image.fromarray(noise).save("initial_noise.jpg")
