@@ -20,9 +20,9 @@ This is a python implementation for Fast Texture synthesis using Tree-structured
 ```
 gcc -std=c99 -O0 -D<FLAG_FOR_SYNTH_VER> -o timing ../timing/timing.c -lm 
 ```
-3. Run: 
+3. Run: (Note that measurement_filename should be given without the `.csv` suffix!)
 ```
-./timing ../inputs/input_textures/<input>.jpg outputs/<output>.jpg
+./timing ../inputs/input_textures/<input>.jpg outputs/<output>.jpg measurement_filename
 ```
 
 # Tests

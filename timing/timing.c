@@ -1,4 +1,5 @@
 #include "tsc_x86.h"
+#include <string.h>
 
 // #include "../synth.c"
 
@@ -11,21 +12,28 @@
     #include "../baseline/synth.c" 
 #endif
 
+// #define DEBUG
+#ifdef DEBUG
+    #define OUTPUT_SIZES 96
+    // #define NUM_OUTPUT_SIZES 1
+#else
+    #define OUTPUT_SIZES 96, 128, 160, 192, 224, 256
+    // #define NUM_OUTPUT_SIZES 6
+#endif
+
+
+int output_sizes[] = {OUTPUT_SIZES};
+
+
 #define CYCLES_REQUIRED 1e8
 #define REP 10
-
-int INPUT_SIZE_CHOICES[] = {64}; // TODO: add more 
-int OUTPUT_SIZE_CHOICES[] = {128,192,256};
-int LEVEL_NUM_CHOICES[] = {3}; // TODO: add more
-
-// int NBH_SIZE_CHOICES[] = {5}; // TODO: add more
-// int UPPER_NBH_SIZE_CHOICES[] = {3}; // TODO: add more
+#define MEASUREMENTS_DIR "measurements/"
 
 
 typedef int *(*synth_func)(int *Ia, int size, int outputSize, int levels);
 
 
-double perf_test(synth_func synth, int *Ia, int inputSize, int outputSize, int levels) {
+double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, int levels) {
     double cycles = 0.;
     long num_runs = 1; // 100
     double multiplier = 1;
@@ -39,7 +47,7 @@ double perf_test(synth_func synth, int *Ia, int inputSize, int outputSize, int l
         num_runs = num_runs * multiplier;
         start = start_tsc();
         for (size_t i = 0; i < num_runs; i++) {
-            synth(Ia, inputSize, outputSize, levels);           
+            synth(Ia, inputSize, outputSize, levels); 
         }
         end = stop_tsc(start);
 
@@ -72,51 +80,35 @@ double perf_test(synth_func synth, int *Ia, int inputSize, int outputSize, int l
 
 
 
-void vary_output_size(int *Ia) {
-    FILE *file; 
-    char *filename = "perf_output_size.csv";
-    file = fopen(filename, "w+");
-
-    fprintf(file, "output size, cycles\n");
-
-    size_t choices_len = sizeof(OUTPUT_SIZE_CHOICES) / sizeof(int);
-    for(size_t o = 0; o < choices_len; o++) {
-        int outputSize = OUTPUT_SIZE_CHOICES[o];
-
-        double perf = perf_test(&texture_synthesis, Ia, INPUT_SIZE, outputSize, LEVELS);
-        
-        fprintf(file, "%d, %lf\n", outputSize, perf);
+void measurements_tsc(int *Ia, FILE *file) {
+    fprintf(file, "tsc_x86"); 
+    size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
+    for(size_t o = 0; o < output_sizes_len; o++) {
+        int outputSize = output_sizes[o];
+        double cycles = perf_test_tsc(&texture_synthesis, Ia, INPUT_SIZE, outputSize, LEVELS);
+        fprintf(file, ", %lf", cycles);
     }
-    fclose(file);
-
+    fprintf(file, "\n"); 
 }
 
-void vary_parameters(int *Ia) {
+void vary_output_size(int *Ia, char *file_name_measurements) {
     FILE *file; 
-    char *filename = "measurements/perf_measurements.csv";
-    file = fopen(filename, "w+");
+    char *filepath = malloc(strlen(MEASUREMENTS_DIR) + strlen(file_name_measurements) + 5); 
+    strcpy(filepath, MEASUREMENTS_DIR); 
+    strcat(filepath, file_name_measurements); 
+    strcat(filepath, ".csv");
+    file = fopen(filepath, "w+");
 
-    fprintf(file, "input size, output size, levels, cycles\n"); // nbh size, upper nbh size,
-
-
-    size_t n_in = sizeof(INPUT_SIZE_CHOICES) / sizeof(int);
-    size_t n_out = sizeof(OUTPUT_SIZE_CHOICES) / sizeof(int);
-    size_t n_lev = sizeof(LEVEL_NUM_CHOICES) / sizeof(int);
-
-    for(int in_idx = 0; in_idx < n_in; in_idx++){
-        int inputSize = INPUT_SIZE_CHOICES[in_idx];
-        for(int out_idx = 0; out_idx < n_out; out_idx++){
-            int outputSize = OUTPUT_SIZE_CHOICES[out_idx];
-            for(int lev_idx = 0; lev_idx < n_lev; lev_idx++) {
-                int levels = LEVEL_NUM_CHOICES[lev_idx];
-
-                printf("Measure performance for Input Size %d, Output Size %d, with %d Levels\n", inputSize, outputSize, levels); 
-                double perf = perf_test(&texture_synthesis, Ia, inputSize, outputSize, levels);
-                fprintf(file, "%d, %d, %d, %lf\n", inputSize, outputSize, levels, perf);
-            }
-        }
+    size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
+    
+    // print CSV header line
+    fprintf(file, "Output Size");
+    for (int i = 0; i < output_sizes_len; i++) {
+        fprintf(file, ", %d", output_sizes[i]);
     }
+    fprintf(file, "\n");
 
+    measurements_tsc(Ia, file);
     fclose(file);
 
 }
@@ -124,10 +116,12 @@ void vary_parameters(int *Ia) {
 
 
 
-
+// argv[1]: input.jpg
+// argv[2]: output.jpg
+// argv[3]: measurements_filename (without `.csv`-suffix)
 int main(int argc, char **argv) {
     // Check arguments
-    if (argc != 3) {
+    if (argc != 4) {
         fprintf(stderr, "Usage: %s input.jpg output.jpg\n", argv[0]);
         return 1;
     }
@@ -174,9 +168,7 @@ int main(int argc, char **argv) {
     // printf("%lf cycles\n", perf);
 
     // Measure time
-    // double perf = perf_test(&texture_synthesis, Ia, INPUT_SIZE, OUTPUT_SIZE, LEVELS);
-    // vary_output_size(Ia);
-    vary_parameters(Ia);
+    vary_output_size(Ia, argv[3]);
 
 
     free(Ia);

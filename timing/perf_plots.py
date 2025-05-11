@@ -1,37 +1,54 @@
 import pandas as pd
 import matplotlib.pyplot as plt
+from pathlib import Path
+import matplotlib.colors as mcolors
 
-from team66.timing.flops import flops_total
+from flops import flops_total
+from op_count import ops_per_output_size
 
-# Fixed parameters
-inSize = 64
-levels = 3
-
-
-measurements = pd.read_csv("perf_measurements_v5.csv")
-
-
-x_axis = list(measurements.iloc[:, 1]) # Output size
-
-T_n = list(measurements.iloc[:, 3]) # Cycles
+# csv_name = "measurements.csv"
+meas_dir = Path("measurements")
+csv_name = "runtime_measurements.csv"
+plot_name = "performance_plot"
 
 
+
+measurements = pd.read_csv(meas_dir / csv_name)
+
+measurements = measurements.set_index('Output Size')
+
+measurements = measurements.transpose()
+
+# print(measurements)
+# print(measurements.columns)
+# print(list(measurements.columns))
+
+
+x_axis = [int(n) for n in measurements.index]
+
+op_count = ops_per_output_size(x_axis)
+
+# print(x_axis)
+# print(op_count)
 
 fig, ax = plt.subplots(figsize=(5,2.5))
-
 ax.set_xlabel('output size')
 ax.set_ylabel('P(n)')
+colors = list(mcolors.TABLEAU_COLORS.keys())
 
-# ax.plot(x_axis, y_axis, color='tab:olive', linewidth=2, label='P(n) <= beta * I(n)')
-for i in range(len(x_axis)): 
-    outSize = x_axis[i]
-    flops = flops_total(inSize, outSize, levels)
-    P_n = flops / T_n[i]
+for j, meas_method in enumerate(list(measurements.columns)):
+    cycles = measurements[meas_method]
+    color = colors[j]
 
-    ax.plot(x_axis[i] , P_n , 'o', markersize=5, markeredgewidth=1, color='#B55748', label="P_comp1("+str(x_axis[i])+")")
+    for i in range(len(x_axis)): 
+        outSize = int(x_axis[i])
+        P_n = op_count[i] / cycles.iloc[i]
+        ax.plot(x_axis[i] , P_n , 'o', markersize=10, markeredgewidth=1, color=color, label="P_comp1("+str(x_axis[i])+")") #'#B55748'
+
+    # plt.show()
+    fig.savefig(meas_dir / f'{plot_name}.png', bbox_inches='tight')
+    plt.close(fig)
 
 
-# plt.show()
-
-fig.savefig('performance_plot_v5.png', bbox_inches='tight')
-plt.close(fig)
+# call: (from baseline or opt directory)
+# python3 ../timing/perf_plots.py
