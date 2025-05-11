@@ -192,7 +192,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         // load the fixed noise
         int w0, h0, c0;
         unsigned char *noise = stbi_load("../inputs/initial_noise.jpg", &w0, &h0, &c0, 1);
-        if (!noise || w0!=outputSize || h0!=outputSize) {
+        if (!noise || w0<outputSize || h0<outputSize) {
             fprintf(stderr,
               "Error: initial_noise.jpg must be %dx%d grayscale\n",
               outputSize, outputSize);
