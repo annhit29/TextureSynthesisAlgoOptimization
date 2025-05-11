@@ -121,7 +121,7 @@ void vary_output_size(int *Ia, char *file_name_measurements) {
 // argv[3]: measurements_filename (without `.csv`-suffix)
 int main(int argc, char **argv) {
     // Check arguments
-    if (argc != 4) {
+    if (argc != 3 && argc != 4) {
         fprintf(stderr, "Usage: %s input.jpg output.jpg\n", argv[0]);
         return 1;
     }
@@ -152,15 +152,16 @@ int main(int argc, char **argv) {
     stbi_image_free(img);
 
     // Synthesize
-    int *out = texture_synthesis(Ia, INPUT_SIZE, OUTPUT_SIZE, LEVELS);
+    int output_size = output_sizes[0]; 
+    int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, LEVELS);
 
 
     // Convert to unsigned char and write jpg
-    unsigned char *out8 = malloc(OUTPUT_SIZE*OUTPUT_SIZE);
-    for (int i = 0; i < OUTPUT_SIZE*OUTPUT_SIZE; i++)
+    unsigned char *out8 = malloc(output_size*output_size);
+    for (int i = 0; i < output_size*output_size; i++)
         out8[i] = (unsigned char)out[i];
 
-    if (!stbi_write_jpg(argv[2], OUTPUT_SIZE, OUTPUT_SIZE, 1, out8, OUTPUT_SIZE)) {
+    if (!stbi_write_jpg(argv[2], output_size, output_size, 1, out8, output_size)) {
         fprintf(stderr, "Error writing %s\n", argv[2]);
         return 1;
     }
@@ -168,7 +169,9 @@ int main(int argc, char **argv) {
     // printf("%lf cycles\n", perf);
 
     // Measure time
-    vary_output_size(Ia, argv[3]);
+    if (argv[3]) {
+        vary_output_size(Ia, argv[3]);
+    }
 
 
     free(Ia);
