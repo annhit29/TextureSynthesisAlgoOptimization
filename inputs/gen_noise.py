@@ -1,12 +1,16 @@
 import numpy as np
 from PIL import Image
 
-np.random.seed(0)
-noise = np.random.randint(0, 255, (256,256), dtype=np.uint8)
+output_sizes = [96,128,160,192,224,256]
 
-# Save via Pillow
-Image.fromarray(noise).save("initial_noise.jpg")
-print("Wrote initial_noise.jpg (128x128 grayscale)")
+for side in output_sizes:
+    chan = 3
+    np.random.seed(0)
+    noise = np.random.randint(0, 255, (side,side,chan), dtype=np.uint8)
+
+    # Save via Pillow
+    Image.fromarray(noise).save(f"initial_noise{side}.jpg")
+    print(f"Wrote initial_noise.jpg ({side}x{side}, {chan} channels)")
 
 
 # python3 gen_noise.py

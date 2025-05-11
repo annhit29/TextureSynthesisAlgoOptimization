@@ -188,17 +188,20 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     //     Is[i] = rand() % 256;
     int *Is = NULL;
 
-    if (file_exists("../inputs/initial_noise.jpg")) {
+    char *noise_path = malloc(strlen("../inputs/initial_noise256.jpg")+1);
+    strcpy(noise_path, "../inputs/initial_noise");
+    sprintf(noise_path, "../inputs/initial_noise%d.jpg", outputSize);
+    if (file_exists(noise_path)) {
         // load the fixed noise
         int w0, h0, c0;
-        unsigned char *noise = stbi_load("../inputs/initial_noise.jpg", &w0, &h0, &c0, 1);
+        unsigned char *noise = stbi_load(noise_path, &w0, &h0, &c0, 1);
         if (!noise || w0<outputSize || h0<outputSize) {
             fprintf(stderr,
-              "Error: initial_noise.jpg must be %dx%d grayscale\n",
-              outputSize, outputSize);
+              "Error: %s must be %dx%d grayscale\n",
+              noise_path, outputSize, outputSize);
             exit(1);
         }
-        printf("Using initial_noise.jpg as input noise\n");
+        printf("Using %s as input noise\n", noise_path);
         Is = alloc_int_buf(outputSize, outputSize);
         for (int i = 0; i < outputSize*outputSize; i++)
             Is[i] = noise[i];
