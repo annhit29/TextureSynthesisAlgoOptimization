@@ -43,7 +43,7 @@ Build a Gaussian pyramid of `levels` levels from a square image of size `size`×
 - int **pyr: an array of pointers to level-buffers (a flat W×H image at level L)
             pyr[0] points at your original image buffer, pyr[1] points at your first downsampled level, and so on.
 */
-static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int widths[], int heights[]) {
+static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int widths[], int heights[], double *blur) {
     // Level 0 = original
     widths[0] = heights[0] = size;
     memcpy(pyr[0], image, sizeof(int)*size*size);
@@ -51,10 +51,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
     // Build subsequent levels by blur→downsample
     int *current = pyr[0];
     int cw = size, ch = size;
-
-    // Temporary buffers for blur and downsampling
-    double *blur = malloc(sizeof(double)*cw*ch);
-    if (!blur) { perror("malloc"); exit(1); }
 
     // actual computation
     for (int L = 1; L < levels; L++) {
@@ -88,7 +84,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
         current = down;
         cw = nw; ch = nh;
     }
-    free(blur);
+    // free(blur);
 }
 
 // Build the neighborhood vector around pixel (x,y) at level L from pyramid G.
@@ -202,7 +198,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     char *noise_path = malloc(strlen("../inputs/initial_noise256.jpg")+1);
     strcpy(noise_path, "../inputs/initial_noise");
     sprintf(noise_path, "../inputs/initial_noise%d.jpg", outputSize);
-    // const char *noise_path = "initial_noise.jpg";
+    // const char *noise_path = "Wei-En_tests/initial_noise.jpg";
     if (file_exists(noise_path)) {
         // load the fixed noise
         int w0, h0, c0;
@@ -227,15 +223,18 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
             Is[i] = rand() % 256;
     }
 
+    double *blur = malloc(sizeof(double) * outputSize * outputSize); //since outputSize > size, allocate a larger buffer
+    if (!blur) { perror("malloc"); exit(1); }
+
     // 2) make pyramids
     int wa[levels], ha[levels];
     int ws[levels], hs[levels];
-    // int **Ga = 
 
 //-----------actual computation starts-----------
-    gaussian_pyramid(Ia, size, levels, Ga, wa, ha);
+    // int **Ga = 
+    gaussian_pyramid(Ia, size, levels, Ga, wa, ha, blur);
     // int **Gs = 
-    gaussian_pyramid(Is, outputSize, levels, Gs, ws, hs);
+    gaussian_pyramid(Is, outputSize, levels, Gs, ws, hs, blur);
     
     free(Is);
 
@@ -251,6 +250,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
             }
         }
     }
+    free(blur);
 
 //-----------actual computation ends-----------
 
@@ -325,7 +325,7 @@ int main(int argc, char **argv) {
 
 //and then
 // python3 testing/compare.py baseline/outputs/output_alloc.jpg baseline/outputs/output_no_alloc.jpg 
-// */
+*/
 
 
 
