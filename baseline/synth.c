@@ -31,24 +31,33 @@ static int *alloc_int_buf(int w, int h) {
     return buf;
 }
 
-// Build a Gaussian pyramid of `levels` levels from a square image of size `size`×`size`.
-// Returns an array of pointers to each level; also fills widths[]/heights[].
-static int **gaussian_pyramid(int *image, int size, int levels, int widths[], int heights[]) {
-    int **pyr = malloc(sizeof(int*) * levels);
-    if (!pyr) { perror("malloc"); exit(1); }
+// helper to test file existence
+static bool file_exists(const char *path) {
+    struct stat st;
+    return stat(path, &st) == 0;
+}
 
+/*
+Build a Gaussian pyramid of `levels` levels from a square image of size `size`×`size`.
+- Returns an array of pointers to each level; also fills widths[]/heights[].
+- int **pyr: an array of pointers to level-buffers (a flat W×H image at level L)
+            pyr[0] points at your original image buffer, pyr[1] points at your first downsampled level, and so on.
+*/
+static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int widths[], int heights[]) {
     // Level 0 = original
     widths[0] = heights[0] = size;
-    pyr[0] = alloc_int_buf(size, size);
     memcpy(pyr[0], image, sizeof(int)*size*size);
 
     // Build subsequent levels by blur→downsample
     int *current = pyr[0];
     int cw = size, ch = size;
+
+    // Temporary buffers for blur and downsampling
+    double *blur = malloc(sizeof(double)*cw*ch);
+    if (!blur) { perror("malloc"); exit(1); }
+
+    // actual computation
     for (int L = 1; L < levels; L++) {
-        // 1) Blur current level into a double buffer
-        double *blur = malloc(sizeof(double)*cw*ch);
-        if (!blur) { perror("malloc"); exit(1); }
         for (int i = 0; i < ch; i++) {
             for (int j = 0; j < cw; j++) {
                 double sum = 0.0;
@@ -63,24 +72,23 @@ static int **gaussian_pyramid(int *image, int size, int levels, int widths[], in
                 blur[i*cw + j] = sum;
             }
         }
-        // 2) Downsample by 2
+        // 2) Downsample by 2 into pyr[L]
         int nw = cw/2, nh = ch/2;
-        int *down = alloc_int_buf(nw, nh);
+        widths[L]  = nw;
+        heights[L] = nh;
+        int *down = pyr[L];
+        // int *down = alloc_int_buf(nw, nh);
         for (int i = 0; i < nh; i++) {
             for (int j = 0; j < nw; j++) {
                 down[i*nw + j] = (int)(blur[(2*i)*cw + (2*j)]);
             }
         }
-        free(blur);
 
-        pyr[L] = down;
-        widths[L]  = nw;
-        heights[L] = nh;
+        //move to next level
         current = down;
         cw = nw; ch = nh;
     }
-
-    return pyr;
+    free(blur);
 }
 
 // Build the neighborhood vector around pixel (x,y) at level L from pyramid G.
@@ -158,6 +166,7 @@ static void find_best_match(
     int bx = 0, by = 0;
     int H = ha[L], W = wa[L];
     int Na[21];
+    // actual computation
     for (int x = 0; x < H; x++) {
         for (int y = 0; y < W; y++) {
             int nNa = build_neighborhood(Ga, wa, ha, levels, L, x, y, Na);
@@ -172,15 +181,17 @@ static void find_best_match(
     *out_y = by;
 }
 
-// helper to test file existence
-static bool file_exists(const char *path) {
-    struct stat st;
-    return stat(path, &st) == 0;
-}
-
 // The main texture‐synthesis routine.
 // Ia: input texture (size×size), levels; OUTPUT_SIZE is used for the white‐noise init.
 static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
+//-----------dynamically allocate all pyramids and buffers-----------
+    int *Ga[LEVELS];
+    int *Gs[LEVELS];
+    for (int i = 0; i < levels; i++) {
+        Ga[i] = alloc_int_buf(i==0? size : size >> i, i==0? size : size >> i);
+        Gs[i] = alloc_int_buf(outputSize >> i, outputSize >> i);
+    }
+    
     // 1) init white noise of size outputSize
     // int *Is = alloc_int_buf(outputSize, outputSize);
     // srand((unsigned)time(NULL));
@@ -191,6 +202,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     char *noise_path = malloc(strlen("../inputs/initial_noise256.jpg")+1);
     strcpy(noise_path, "../inputs/initial_noise");
     sprintf(noise_path, "../inputs/initial_noise%d.jpg", outputSize);
+    // const char *noise_path = "initial_noise.jpg";
     if (file_exists(noise_path)) {
         // load the fixed noise
         int w0, h0, c0;
@@ -218,10 +230,17 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     // 2) make pyramids
     int wa[levels], ha[levels];
     int ws[levels], hs[levels];
-    int **Ga = gaussian_pyramid(Ia,        size, levels, wa, ha);
-    int **Gs = gaussian_pyramid(Is, outputSize, levels, ws, hs);
+    // int **Ga = 
+
+//-----------actual computation starts-----------
+    gaussian_pyramid(Ia, size, levels, Ga, wa, ha);
+    // int **Gs = 
+    gaussian_pyramid(Is, outputSize, levels, Gs, ws, hs);
+    
+    free(Is);
 
     // 3) synthesize from top level down
+    //actual computation
     for (int L = levels-1; L >= 0; L--) {
         printf("Level %d (%dx%d)…\n", L, ws[L], hs[L]);
         for (int x = 0; x < hs[L]; x++) {
@@ -233,63 +252,80 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         }
     }
 
+//-----------actual computation ends-----------
+
     // the final synthesized image is Gs[0]
-    return Gs[0];
+    int *out = Gs[0];
+
+    // free other levels
+    for (int i = 1; i < levels; i++) {
+        free(Ga[i]);
+        free(Gs[i]);
+    }
+    return out;
 }
 
-// int main(int argc, char **argv) {
-//     if (argc != 3) {
-//         fprintf(stderr, "Usage: %s input.jpg output.jpg\n", argv[0]);
-//         return 1;
-//     }
+/*
+int main(int argc, char **argv) {
+    if (argc != 3) {
+        fprintf(stderr, "Usage: %s input.jpg output.jpg\n", argv[0]);
+        return 1;
+    }
 
-//     int w, h, channels;
-//     unsigned char *img = stbi_load(argv[1], &w, &h, &channels, 3);
-//     if (!img) {
-//         fprintf(stderr, "Error loading %s\n", argv[1]);
-//         return 1;
-//     }
-//     if (w < INPUT_SIZE || h < INPUT_SIZE) {
-//         fprintf(stderr, "Input must be at least %dx%d\n", INPUT_SIZE, INPUT_SIZE);
-//         stbi_image_free(img);
-//         return 1;
-//     }
+    int w, h, channels;
+    unsigned char *img = stbi_load(argv[1], &w, &h, &channels, 3);
+    if (!img) {
+        fprintf(stderr, "Error loading %s\n", argv[1]);
+        return 1;
+    }
+    if (w < INPUT_SIZE || h < INPUT_SIZE) {
+        fprintf(stderr, "Input must be at least %dx%d\n", INPUT_SIZE, INPUT_SIZE);
+        stbi_image_free(img);
+        return 1;
+    }
 
-//     // Crop to INPUT_SIZE×INPUT_SIZE and convert to grayscale ints
-//     int *Ia = alloc_int_buf(INPUT_SIZE, INPUT_SIZE);
-//     for (int i = 0; i < INPUT_SIZE; i++) {
-//         for (int j = 0; j < INPUT_SIZE; j++) {
-//             int idx = (i*w + j)*3;
-//             int gray = (img[idx] + img[idx+1] + img[idx+2]) / 3;
-//             Ia[i*INPUT_SIZE + j] = gray;
-//         }
-//     }
-//     stbi_image_free(img);
+    // Crop to INPUT_SIZE×INPUT_SIZE and convert to grayscale ints
+    int *Ia = alloc_int_buf(INPUT_SIZE, INPUT_SIZE);
+    for (int i = 0; i < INPUT_SIZE; i++) {
+        for (int j = 0; j < INPUT_SIZE; j++) {
+            int idx = (i*w + j)*3;
+            int gray = (img[idx] + img[idx+1] + img[idx+2]) / 3;
+            Ia[i*INPUT_SIZE + j] = gray;
+        }
+    }
+    stbi_image_free(img);
 
-//     // Synthesize
-//     int *out = texture_synthesis(Ia, INPUT_SIZE, OUTPUT_SIZE, LEVELS);
+    // Synthesize
+    int *out = texture_synthesis(Ia, INPUT_SIZE, OUTPUT_SIZE, LEVELS);
 
-//     // Convert to unsigned char and write jpg
-//     unsigned char *out8 = malloc(OUTPUT_SIZE*OUTPUT_SIZE);
-//     for (int i = 0; i < OUTPUT_SIZE*OUTPUT_SIZE; i++)
-//         out8[i] = (unsigned char)out[i];
+    // Convert to unsigned char and write jpg
+    unsigned char *out8 = malloc(OUTPUT_SIZE*OUTPUT_SIZE);
+    for (int i = 0; i < OUTPUT_SIZE*OUTPUT_SIZE; i++)
+        out8[i] = (unsigned char)out[i];
 
-//     if (!stbi_write_jpg(argv[2], OUTPUT_SIZE, OUTPUT_SIZE, 1, out8, OUTPUT_SIZE)) {
-//         fprintf(stderr, "Error writing %s\n", argv[2]);
-//         return 1;
-//     }
-//     printf("Wrote synthesized texture to %s\n", argv[2]);
+    if (!stbi_write_jpg(argv[2], OUTPUT_SIZE, OUTPUT_SIZE, 1, out8, OUTPUT_SIZE)) {
+        fprintf(stderr, "Error writing %s\n", argv[2]);
+        return 1;
+    }
+    printf("Wrote synthesized texture to %s\n", argv[2]);
 
-//     free(Ia);
-//     free(out8);
-//     return 0;
-// }
+    free(Ia);
+    free(out8);
+    return 0;
+}
 
 // use C99 version, the recommanded version.
-// gcc -std=c99 -O0 -o synth synth.c -lm
+// 
 // ./synth input1.jpg output_c.jpg
 // ./synth ../inputs/input_textures/input1.jpg outputs/output_c.jpg
 
+// Wei-En:
+// gcc -std=c99 -O0 -o synth baseline/synth.c -lm
+// ./synth inputs/input_textures/input1.jpg baseline/outputs/output_alloc.jpg
+
+//and then
+// python3 testing/compare.py baseline/outputs/output_alloc.jpg baseline/outputs/output_no_alloc.jpg 
+// */
 
 
 
