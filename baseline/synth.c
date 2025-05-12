@@ -223,7 +223,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
             Is[i] = rand() % 256;
     }
 
-    double *blur = malloc(sizeof(double) * outputSize * outputSize); //since outputSize > size, allocate a larger buffer
+    double *blur = malloc(sizeof(double) * outputSize * outputSize); //since outputSize > size, allocate a larger buffer that is big enough for both pyramids.
     if (!blur) { perror("malloc"); exit(1); }
 
     // 2) make pyramids
@@ -232,9 +232,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
 //-----------actual computation starts-----------
     // int **Ga = 
-    gaussian_pyramid(Ia, size, levels, Ga, wa, ha, blur);
+    gaussian_pyramid(Ia, size, levels, Ga, wa, ha, blur); // pyramid for the input image
     // int **Gs = 
-    gaussian_pyramid(Is, outputSize, levels, Gs, ws, hs, blur);
+    gaussian_pyramid(Is, outputSize, levels, Gs, ws, hs, blur); // pyramid for the synthesized image
     
     free(Is);
 
