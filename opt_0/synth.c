@@ -25,6 +25,17 @@ static const double kernel[5][5] = {
     { 1.0/256,  4.0/256,  6.0/256,  4.0/256, 1.0/256 }
 };
 
+// relative offsets for the 5×5 lower‐neighborhood (as in Python code)
+const int neigh[][2] = {
+    {-2,-2},{-2,-1},{-2, 0},{-2, 1},{-2, 2},
+    {-1,-2},{-1,-1},{-1, 0},{-1, 1},{-1, 2},
+    { 0,-2},{ 0,-1}
+};
+
+// offsets for 3×3 upper‐neighborhood
+int up_neigh[9][2];
+int up_n = 9;
+
 int pixel_to_idx(int x, int y, int size, int c) {
     return (x * size + y) * CHANNELS + c;
 }
@@ -41,6 +52,17 @@ static int *alloc_int_buf(int w, int h, int c) {
     int *buf = malloc(sizeof(int) * w * h * c);
     if (!buf) { perror("malloc"); exit(1); }
     return buf;
+}
+
+void precompute_offsets() {
+    int up_n_cnt = 0;
+    for (int i = -1; i <= 1; i++) {
+        for (int j = -1; j <= 1; j++) {
+            up_neigh[up_n_cnt][0] = i;
+            up_neigh[up_n_cnt][1] = j;
+            up_n_cnt++;
+        }
+    }
 }
 
 /*
@@ -102,27 +124,8 @@ static int build_neighborhood(
     int channels, int levels, int L, int x, int y,
     int *pixels
 ) {
-    // relative offsets for the 5×5 lower‐neighborhood (as in Python code)
-    const int neigh[][2] = {
-        {-2,-2},{-2,-1},{-2, 0},{-2, 1},{-2, 2},
-        {-1,-2},{-1,-1},{-1, 0},{-1, 1},{-1, 2},
-        { 0,-2},{ 0,-1}
-    };
     const int neigh_w = 5;
     const int neigh_n = (2*neigh_w) + (neigh_w/2);
-
-    // offsets for 3×3 upper‐neighborhood
-    int up_n = 0;
-    int up_neigh[9][2];
-    if (L < levels-1) {
-        for (int i = -1; i <= 1; i++) {
-            for (int j = -1; j <= 1; j++) {
-                up_neigh[up_n][0] = i;
-                up_neigh[up_n][1] = j;
-                up_n++;
-            }
-        }
-    }
 
     int h = heights[L], w = widths[L];
     int count = 0;
@@ -204,6 +207,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, i
         Ga[i] = alloc_int_buf(i==0? size : size >> i, i==0? size : size >> i, channels);
         Gs[i] = alloc_int_buf(outputSize >> i, outputSize >> i, channels);
     }
+
+    // precompute offsets for upper neighborhood
+    precompute_offsets();
 
     // 1) init white noise of size outputSize
     // int *Is = alloc_int_buf(outputSize, outputSize);
