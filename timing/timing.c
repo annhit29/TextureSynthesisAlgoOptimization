@@ -9,7 +9,7 @@
 #ifdef OPT_0
     #include "../opt_0/synth.c"
 #else
-    #include "../baseline/synth_color.c" 
+    #include "../baseline/synth.c" 
 #endif
 
 // #define DEBUG
