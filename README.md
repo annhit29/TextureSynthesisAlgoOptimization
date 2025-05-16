@@ -52,3 +52,16 @@ MSE: 0.0
 Max absolute diff: 0
 Wrote difference image to diff.jpg
 ```
+
+## Test2: Test if the outputs of the optimization and the baseline are equal
+(From the Team66 directory)
+```
+python3 testing/compare.py baseline/outputs/<output>.jpg opt_<FLAG_FOR_SYNTH_VER>/outputs/<output>.jpg
+```
+
+If everything matches, we should see:
+```
+MSE: 0.0
+Max absolute diff: 0
+Wrote difference image to diff.jpg
+```
