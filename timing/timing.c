@@ -8,6 +8,8 @@
 
 #ifdef OPT_0
     #include "../opt_0/synth.c"
+#elif OPT_1
+    #include "../opt_1/synth.c"
 #else
     #include "../baseline/synth.c" 
 #endif

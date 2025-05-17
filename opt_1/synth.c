@@ -169,7 +169,7 @@ static double match_neighborhood(const int *Na, const int *Ns, int n, int channe
 // Find the best‐matching pixel in Ga (original pyramid) for
 // neighborhood at (xs,ys) in synthesized pyramid Gs at level L.
 static void find_best_match(
-    int **Ga, int *wa, int *ha,
+    int *Na, int *wa, int *ha,
     int **Gs, int *ws, int *hs,
     int channels, int levels, int L, int xs, int ys,
     int *out_x, int *out_y
@@ -181,12 +181,11 @@ static void find_best_match(
     double bestC = 1e300;
     int bx = 0, by = 0;
     int H = ha[L], W = wa[L];
-    int Na[21][channels];
     // actual computation
     for (int x = 0; x < H; x++) {
         for (int y = 0; y < W; y++) {
-            int nNa = build_neighborhood(Ga, wa, ha, channels, levels, L, x, y, &Na[0][0]);
-            double C = match_neighborhood(&Na[0][0], &Ns[0][0], nNa, channels);
+            // &Na[x][y][0][0]
+            double C = match_neighborhood(&Na[(x*H+y)*21*channels], &Ns[0][0], nNs, channels);
             if (C < bestC) {
                 bestC = C;
                 bx = x; by = y;
@@ -197,12 +196,27 @@ static void find_best_match(
     *out_y = by;
 }
 
+static void precompute_Na_neighborhood(
+    int **Ga, int *Na, int *wa, int *ha,
+    int channels, int levels, int L, int xs, int ys
+) {
+    int H = ha[L], W = wa[L];
+    for (int x = 0; x < H; x++) {
+        for (int y = 0; y < W; y++) {
+            int nNa = build_neighborhood(Ga, wa, ha, channels, levels, L, x, y, &Na[(x*H+y)*21*channels]);
+        }
+    }
+}
+
 // The main texture‐synthesis routine.
 // Ia: input texture (size×size), levels; OUTPUT_SIZE is used for the white‐noise init.
 static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, int levels) {
     //-----------dynamically allocate all pyramids and buffers-----------
-    int *Ga[LEVELS];
-    int *Gs[LEVELS];
+    int *Ga[levels];
+    int *Gs[levels];
+    // Na buffers: reused for every level. Initialized as the biggest size (level 0).
+    // Na[size >> levels][size >> levels][21][channels];
+    int *Na = alloc_int_buf(size, size, 21*channels);
     for (int i = 0; i < levels; i++) {
         Ga[i] = alloc_int_buf(i==0? size : size >> i, i==0? size : size >> i, channels);
         Gs[i] = alloc_int_buf(outputSize >> i, outputSize >> i, channels);
@@ -264,10 +278,11 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, i
     //actual computation
     for (int L = levels-1; L >= 0; L--) {
         printf("Level %d (%dx%d)…\n", L, ws[L], hs[L]);
+        precompute_Na_neighborhood(Ga, Na, wa, ha, channels, levels, L, 0, 0);
         for (int x = 0; x < hs[L]; x++) {
             for (int y = 0; y < ws[L]; y++) {
                 int bx, by;
-                find_best_match(Ga, wa, ha, Gs, ws, hs, channels, levels, L, x, y, &bx, &by);
+                find_best_match(Na, wa, ha, Gs, ws, hs, channels, levels, L, x, y, &bx, &by);
                 for (int c = 0; c < channels; c++) {
                     Gs[L][pixel_to_idx(x, y, ws[L], c)] = Ga[L][pixel_to_idx(bx, by, wa[L], c)];
                 }
