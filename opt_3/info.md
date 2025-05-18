@@ -19,3 +19,4 @@ tsc_x86, 10694471634.600000
 
 \
 a future opt is to replace every single `channels` by `3`.
+some other future opts are in `opt3/synth.c`, please ctrl+f `future opt` in `opt3/synth.c`
