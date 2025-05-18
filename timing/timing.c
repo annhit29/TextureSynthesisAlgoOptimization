@@ -14,6 +14,8 @@
     #include "../opt_2/synth.c"
 #elif OPT_3
     #include "../opt_3/synth.c"
+#elif OPT_4
+    #include "../opt_4/synth.c"
 #else
     #include "../baseline/synth.c" 
 #endif
@@ -33,7 +35,7 @@ int output_sizes[] = {OUTPUT_SIZES};
 
 #define CYCLES_REQUIRED 1e8
 #define REP 10
-#define MEASUREMENTS_DIR "opt_3/measurements/"
+#define MEASUREMENTS_DIR "opt_4/measurements/"
 
 
 typedef int *(*synth_func)(int *Ia, int size, int outputSize, int channels, int levels);

@@ -171,22 +171,6 @@ static int build_neighborhood(
     return count;
 }
 
-// Sum of squared differences between two neighborhoods Na, Ns of length n
-// Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.
-static double match_neighborhood(const int *Na, const int *Ns, int n
-    // , int channels
-) {
-    double C = 0.0;
-    for (int i = 0; i < n; i++) {
-        // unroll by CHANNELS then do scalar replacement:
-        double d0 = Na[i*3+0] - Ns[i*3+0];
-        double d1 = Na[i*3+1] - Ns[i*3+1];
-        double d2 = Na[i*3+2] - Ns[i*3+2];
-        C += d0*d0 + d1*d1 + d2*d2;
-    }
-    return C;
-}
-
 // Find the best‐matching pixel in Ga (original pyramid) for
 // neighborhood at (xs,ys) in synthesized pyramid Gs at level L.
 static void find_best_match(
@@ -205,7 +189,20 @@ static void find_best_match(
     // actual computation
     for (int x = 0; x < H; x++) {
         for (int y = 0; y < W; y++) {
-            double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
+            // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
+            
+            // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
+            // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
+            int *pNa = &Na[(x*H+y)*21*3];
+            double C = 0.0;
+            for (int i = 0; i < nNs; i++) {
+                // unroll by CHANNELS then do scalar replacement:
+                double d0 = pNa[i*3 + 0] - Ns[i*3 + 0];
+                double d1 = pNa[i*3 + 1] - Ns[i*3 + 1];
+                double d2 = pNa[i*3 + 2] - Ns[i*3 + 2];
+                C += d0*d0 + d1*d1 + d2*d2;
+            }
+            
             if (C < bestC) {
                 bestC = C;
                 bx = x; by = y;
@@ -214,16 +211,6 @@ static void find_best_match(
     }
     *out_x = bx;
     *out_y = by;
-}
-
-//in opt2 or 3: def precompute_Na_neighborhood: also removed unnecessary parameters `xs` and `ys`, and removed assignment to `Na` of `build_neighborhood` return value
-static void precompute_Na_neighborhood(int **Ga, int *Na, int *wa, int *ha, int levels, int L) {
-    int H = ha[L], W = wa[L];
-    for (int x = 0; x < H; x++) {
-        for (int y = 0; y < W; y++) {
-            build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*21*3]);
-        }
-    }
 }
 
 // The main texture‐synthesis routine.
@@ -309,14 +296,24 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, i
     //actual computation
     for (int L = levels-1; L >= 0; L--) {
         printf("Level %d (%dx%d)…\n", L, ws[L], hs[L]); //future opt: w/o printing will be faster
-        precompute_Na_neighborhood(Ga, Na, wa, ha, levels, L);
+        
+        // Inline precompute_Na_neighborhood() in texture_synthesis(), and replce `W` with `wa[L]` 
+        //in opt2 or 3: def precompute_Na_neighborhood: also removed unnecessary parameters `xs` and `ys`, and removed assignment to `Na` of `build_neighborhood` return value
+        int H = ha[L];
+        for (int x = 0; x < H; x++) {
+            for (int y = 0; y < wa[L]; y++) {
+                build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*21*3]);
+            }
+        }
+
         for (int x = 0; x < hs[L]; x++) {
             for (int y = 0; y < ws[L]; y++) {
                 int bx, by;
                 find_best_match(Na, wa, ha, Gs, ws, hs, levels, L, x, y, &bx, &by);
+                
+                // Unroll by CHANNELS then do scalar replacement:
                 int dst_base = pixel_to_idx(x, y, ws[L], 0);
                 int src_base = pixel_to_idx(bx, by, wa[L], 0);
-                // Unroll by CHANNELS then do scalar replacement:
                 int r0 = Ga[L][src_base + 0];
                 int r1 = Ga[L][src_base + 1];
                 int r2 = Ga[L][src_base + 2];
@@ -395,7 +392,7 @@ int main(int argc, char **argv) {
     free(out8);
     return 0;
 }
-*/
+// */
 
 // use C99 version, the recommanded version.
 // gcc -std=c99 -O0 -o synth synth.c -lm
