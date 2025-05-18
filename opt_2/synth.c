@@ -392,6 +392,7 @@ int main(int argc, char **argv) {
 // ./synth inputs/input_textures/input1.jpg baseline/outputs/output_test2.jpg
 // python3 testing/compare.py baseline/outputs/output_test2.jpg baseline/outputs/output_c.jpg 
 
-// gcc -std=c99 -O0 -DOPT_2 -o timing_opt2 timing/timing.c -lm
-// ./timing_opt2 inputs/input_textures/input1.jpg baseline/outputs/output_c.jpg measurements_opt2
+
+// gcc -std=c99 -O0 -DOPT_2 -DDEBUG -o timing_opt2 timing/timing.c -lm
+// ./timing_opt2 inputs/input_textures/input1.jpg baseline/outputs/output_c.jpg measurements_opt2_96
 
