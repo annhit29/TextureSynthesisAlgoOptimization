@@ -298,15 +298,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, i
             for (int y = 0; y < ws[L]; y++) {
                 int bx, by;
                 find_best_match(Na, wa, ha, Gs, ws, hs, channels, levels, L, x, y, &bx, &by);
-                // Scalar replacement for channel copy `CHANNELS 3` 
-                int dst_base = pixel_to_idx(x, y, ws[L], 0);
-                int src_base = pixel_to_idx(bx, by, wa[L], 0);
-                int r0 = Ga[L][src_base + 0];
-                int r1 = Ga[L][src_base + 1];
-                int r2 = Ga[L][src_base + 2];
-                Gs[L][dst_base + 0] = r0;
-                Gs[L][dst_base + 1] = r1;
-                Gs[L][dst_base + 2] = r2;
+                for (int c = 0; c < channels; c++) {
+                    Gs[L][pixel_to_idx(x, y, ws[L], c)] = Ga[L][pixel_to_idx(bx, by, wa[L], c)];
+                }
             }
         }
     }
@@ -386,13 +380,3 @@ int main(int argc, char **argv) {
 
 // gcc -std=c99 -O0 -o timing ../timing/timing.c -lm
 // ./timing ../inputs/input_textures/input1.jpg outputs/output.jpg
-
-//Wei-En test opt2
-// gcc -std=c99 -O0 -o synth opt_2/synth.c -lm
-// ./synth inputs/input_textures/input1.jpg baseline/outputs/output_test2.jpg
-// python3 testing/compare.py baseline/outputs/output_test2.jpg baseline/outputs/output_c.jpg 
-
-
-// gcc -std=c99 -O0 -DOPT_2 -DDEBUG -o timing_opt2 timing/timing.c -lm
-// ./timing_opt2 inputs/input_textures/input1.jpg baseline/outputs/output_c.jpg measurements_opt2_96
-
