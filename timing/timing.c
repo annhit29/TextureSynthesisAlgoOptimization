@@ -35,7 +35,7 @@ int output_sizes[] = {OUTPUT_SIZES};
 
 #define CYCLES_REQUIRED 1e8
 #define REP 10
-#define MEASUREMENTS_DIR "opt_4/measurements/"
+#define MEASUREMENTS_DIR "measurements/"
 
 
 typedef int *(*synth_func)(int *Ia, int size, int outputSize, int channels, int levels);
@@ -106,6 +106,7 @@ void vary_output_size(int *Ia, char *file_name_measurements) {
     strcat(filepath, file_name_measurements); 
     strcat(filepath, ".csv");
     file = fopen(filepath, "w+");
+    free(filepath); 
 
     size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
     
@@ -185,6 +186,7 @@ int main(int argc, char **argv) {
 
 
     free(Ia);
+    free(out); 
     free(out8);
     return 0;
 }
