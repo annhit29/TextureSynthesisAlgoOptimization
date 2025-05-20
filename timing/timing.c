@@ -161,23 +161,33 @@ int main(int argc, char **argv) {
         }
     }
     stbi_image_free(img);
+    
 
-    // Synthesize
-    int output_size = output_sizes[0]; 
-    int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, CHANNELS, LEVELS);
+    size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
+    for(size_t o = 0; o < output_sizes_len; o++) {
+        int output_size = output_sizes[o];
 
+        int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, CHANNELS, LEVELS);
 
-    // Convert to unsigned char and write jpg
-    unsigned char *out8 = malloc(output_size*output_size*CHANNELS);
-    for (int i = 0; i < output_size*output_size*CHANNELS; i++)
-        out8[i] = (unsigned char)out[i];
+        // Convert to unsigned char and write jpg
+        unsigned char *out8 = malloc(output_size*output_size*CHANNELS);
+        for (int i = 0; i < output_size*output_size*CHANNELS; i++) 
+            out8[i] = (unsigned char)out[i];
 
-    if (!stbi_write_jpg(argv[2], output_size, output_size, CHANNELS, out8, output_size)) {
-        fprintf(stderr, "Error writing %s\n", argv[2]);
-        return 1;
+        char *outpath = malloc(strlen(argv[2]) + 8);  
+        sprintf(outpath, "%s%d.jpg", argv[2],  output_size);
+        
+        if (!stbi_write_jpg(outpath, output_size, output_size, CHANNELS, out8, output_size)) {
+            fprintf(stderr, "Error writing %s\n", outpath);
+            return 1;
+        }
+        printf("Wrote synthesized texture to %s\n", outpath);
+
+        free(outpath);
+        free(out); 
+        free(out8);
+
     }
-    printf("Wrote synthesized texture to %s\n", argv[2]);
-    // printf("%lf cycles\n", perf);
 
     // Measure time
     if (argv[3]) {
@@ -186,8 +196,6 @@ int main(int argc, char **argv) {
 
 
     free(Ia);
-    free(out); 
-    free(out8);
     return 0;
 }
 
