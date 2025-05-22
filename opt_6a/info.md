@@ -1,7 +1,17 @@
-#### TODO
-Optimize pixel to index 
+# Optimization 6A
 
-- [A] macro, or 
-- [B] precomputed table, 
+Pixel-to-index conversion: 
 
-take the option with a better speedup
+Use Macro instead of function 
+
+
+### Measurements: 
+
+|size|tsc_x86|Speedup compared to opt_5| 
+| :---: | :---: | :---: |
+|96|3673945911.800000|1.0287323869578366|
+|128|6411115399.600000|1.0000008995314607|
+|160|9857736174.600000|1.0132172735597973|
+|192|14080575240.900000|1.0096128981866332|
+|224|19052188991.400002|1.0554119929356434|
+|256|22889450332.400002|1.1013795634277552|
