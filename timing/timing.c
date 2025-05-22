@@ -1,10 +1,28 @@
-#include "tsc_x86.h"
 #include <string.h>
 
 // #include "../synth.c"
 
 // #define TEXTURE_SYNTHESIS "../baseline/synth.c" 
 // #include TEXTURE_SYNTHESIS
+
+#ifdef OPT_5
+  // opt_5 version: texture_synthesis(int*Ia,int size,int outputSize,int levels)
+  typedef int *(*synth_func)(int *Ia,
+                            int  size,
+                            int  outputSize,
+                            int  levels);
+  // helper macro: fills in only 4 args
+  #define SYNTH_CALL(f, Ia, inSz, outSz, lvl)  f((Ia),(inSz),(outSz),(lvl))
+#else
+  // baseline + opt_0..opt_4: texture_synthesis(int*Ia,int size,int outputSize,int channels,int levels)
+  typedef int *(*synth_func)(int *Ia,
+                            int  size,
+                            int  outputSize,
+                            int  channels,
+                            int  levels);
+  // helper macro: inject CHANNELS
+  #define SYNTH_CALL(f, Ia, inSz, outSz, lvl)  f((Ia),(inSz),(outSz),CHANNELS,(lvl))
+#endif
 
 #ifdef OPT_0
     #include "../opt_0/synth.c"
@@ -16,6 +34,8 @@
     #include "../opt_3/synth.c"
 #elif OPT_4
     #include "../opt_4/synth.c"
+#elif OPT_5
+    #include "../opt_5/synth.c"
 #else
     #include "../baseline/synth.c" 
 #endif
@@ -29,6 +49,14 @@
     // #define NUM_OUTPUT_SIZES 6
 #endif
 
+#ifdef __x86_64__
+#include "tsc_x86.h"
+#endif
+
+#ifdef __aarch64__
+#include "vct_arm.h"
+#endif
+
 
 int output_sizes[] = {OUTPUT_SIZES};
 
@@ -38,9 +66,9 @@ int output_sizes[] = {OUTPUT_SIZES};
 #define MEASUREMENTS_DIR "measurements/"
 
 
-typedef int *(*synth_func)(int *Ia, int size, int outputSize, int channels, int levels);
 
 
+#ifdef __x86_64__
 double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, int channels, int levels) {
     double cycles = 0.;
     long num_runs = 1; // 100
@@ -55,7 +83,7 @@ double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, i
         num_runs = num_runs * multiplier;
         start = start_tsc();
         for (size_t i = 0; i < num_runs; i++) {
-            synth(Ia, inputSize, outputSize, channels, levels); 
+            SYNTH_CALL(synth, Ia, inputSize, outputSize, levels); 
         }
         end = stop_tsc(start);
 
@@ -73,10 +101,9 @@ double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, i
 
         start = start_tsc();
         for (size_t i = 0; i < num_runs; ++i) {
-            synth(Ia, inputSize, outputSize, channels, levels);           
+            SYNTH_CALL(synth, Ia, inputSize, outputSize, levels);           
         }
         end = stop_tsc(start);
-
         cycles = ((double)end) / num_runs;
         total_cycles += cycles;
     }
@@ -85,9 +112,55 @@ double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, i
     cycles = total_cycles;
     return  cycles; 
 }
+#endif
+
+#ifdef __aarch64__
+double perf_test_vct(synth_func synth, int *Ia, int inputSize, int outputSize, int levels) {
+    double cycles = 0.;
+    long num_runs = 1; // 100
+    double multiplier = 1;
+    TIMESTAMP start, end;
+
+    // Warm-up phase: we determine a number of executions that allows
+    // the code to be executed for at least CYCLES_REQUIRED cycles.
+    // This helps excluding timing overhead when measuring small runtimes.
+    do {
+        printf("num_runs: %ld, multiplier: %lf, cycles so far: %lf\n", num_runs, multiplier, cycles);
+        num_runs = num_runs * multiplier;
+        start = start_vct();
+        for (size_t i = 0; i < num_runs; i++) {
+            SYNTH_CALL(synth, Ia, inputSize, outputSize, levels); 
+        }
+        end = stop_vct(start);
+
+        cycles = (double)end;
+        multiplier = (CYCLES_REQUIRED) / (cycles);
+
+    } while (multiplier > 2);
 
 
+    // Actual performance measurements repeated REP times.
+    // We simply store all results and compute medians during post-processing.
+    printf("Run %d x %ld times for measurements...\n", REP, num_runs);
+    double total_cycles = 0;
+    for (size_t j = 0; j < REP; j++) {
 
+        start = start_vct();
+        for (size_t i = 0; i < num_runs; ++i) {
+            SYNTH_CALL(synth, Ia, inputSize, outputSize, levels);           
+        }
+        end = stop_vct(start);
+        cycles = ((double)end) / num_runs;
+        total_cycles += cycles;
+    }
+    total_cycles /= REP;
+
+    cycles = total_cycles;
+    return  cycles; 
+}
+#endif
+
+#ifdef __x86_64__
 void measurements_tsc(int *Ia, FILE *file) {
     fprintf(file, "tsc_x86"); 
     size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
@@ -98,6 +171,23 @@ void measurements_tsc(int *Ia, FILE *file) {
     }
     fprintf(file, "\n"); 
 }
+#endif
+
+#ifdef __aarch64__
+void measurements_vct(int *Ia, FILE *file){
+    fprintf(file, "vct_arm");
+    size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
+    for(size_t o = 0; o < output_sizes_len; o++){
+        int outputSize = output_sizes[o];
+
+        double cycles = perf_test_vct(&texture_synthesis, Ia, INPUT_SIZE, outputSize, LEVELS);
+
+        printf("Cycles : %lf", cycles);
+        fprintf(file, ", %lf", cycles);
+    }
+    fprintf(file,"\n");
+}
+#endif
 
 void vary_output_size(int *Ia, char *file_name_measurements) {
     FILE *file; 
@@ -116,8 +206,12 @@ void vary_output_size(int *Ia, char *file_name_measurements) {
         fprintf(file, ", %d", output_sizes[i]);
     }
     fprintf(file, "\n");
-
+#ifdef __x86_64__
     measurements_tsc(Ia, file);
+#endif
+#ifdef __aarch64__
+    measurements_vct(Ia, file);
+#endif
     fclose(file);
 
 }
@@ -166,9 +260,11 @@ int main(int argc, char **argv) {
     size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
     for(size_t o = 0; o < output_sizes_len; o++) {
         int output_size = output_sizes[o];
-
+#ifdef OPT_5
+        int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, LEVELS);
+#else
         int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, CHANNELS, LEVELS);
-
+#endif
         // Convert to unsigned char and write jpg
         unsigned char *out8 = malloc(output_size*output_size*CHANNELS);
         for (int i = 0; i < output_size*output_size*CHANNELS; i++) 
