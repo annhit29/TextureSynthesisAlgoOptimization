@@ -16,6 +16,8 @@
 #define LEVELS         5    // number of pyramid levels
 #define CHANNELS       3    // number of channels in the image
 
+#define PIXEL_TO_IDX(x, y, size, c) ((x * size + y) * CHANNELS + c)
+
 // 5×5 Gaussian kernel normalized by 1/256
 static const double kernel[5][5] = {
     { 1.0/256,  4.0/256,  6.0/256,  4.0/256, 1.0/256 },
@@ -36,8 +38,9 @@ const int neigh[][2] = {
 int up_neigh[9][2];
 int up_n = 9;
 
+// Need to leave this here because it is also used in the main function of timing.c !!!
 int pixel_to_idx(int x, int y, int size, int c) {
-    return (x * size + y) * CHANNELS + c;
+    return PIXEL_TO_IDX(x, y, size, c);
 }
 
 // helper to test file existence
@@ -91,7 +94,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                     for (int kj = 0; kj < 5; kj++) {
                         int ii = (i + ki - 2 + ch) % ch;
                         int jj = (j + kj - 2 + cw) % cw;
-                        int base = pixel_to_idx(ii, jj, cw, 0);
+                        int base = PIXEL_TO_IDX(ii, jj, cw, 0);
                         double kval = kernel[ki][kj];
                         double p0 = current[base];
                         double p1 = current[base + 1];
@@ -101,7 +104,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                         sum2 += kval * p2;
                     }
                 }
-                int out_base = pixel_to_idx(i, j, cw, 0);
+                int out_base = PIXEL_TO_IDX(i, j, cw, 0);
                 blur[out_base + 0] = sum0;
                 blur[out_base + 1] = sum1;
                 blur[out_base + 2] = sum2;
@@ -115,11 +118,11 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
         for (int i = 0; i < nh; i++) {
             for (int j = 0; j < nw; j++) {
                 // unroll by CHANNELS then do scalar replacement:
-                int src_base = pixel_to_idx(2*i, 2*j, cw, 0);
+                int src_base = PIXEL_TO_IDX(2*i, 2*j, cw, 0);
                 double b0 = blur[src_base ];
                 double b1 = blur[src_base + 1];
                 double b2 = blur[src_base + 2];
-                int dst_base = pixel_to_idx(i, j, nw, 0);
+                int dst_base = PIXEL_TO_IDX(i, j, nw, 0);
                 down[dst_base] = (int)b0;
                 down[dst_base + 1] = (int)b1;
                 down[dst_base + 2] = (int)b2;
@@ -147,7 +150,7 @@ static int build_neighborhood(
         // unroll by CHANNELS then do scalar replacement:
         int xi = (x + neigh[k][0] + h) % h;
         int yj = (y + neigh[k][1] + w) % w;
-        int base = pixel_to_idx(xi, yj, w, 0);
+        int base = PIXEL_TO_IDX(xi, yj, w, 0);
         triple_count=count*3;
         pixels[triple_count] = G[L][base];
         pixels[triple_count+1] = G[L][base+1];
@@ -162,7 +165,7 @@ static int build_neighborhood(
             // unroll by CHANNELS then do scalar replacement:
             int xi = ((x/2) + up_neigh[k][0] + h2) % h2;
             int yj = ((y/2) + up_neigh[k][1] + w2) % w2;
-            int base = pixel_to_idx(xi, yj, w2, 0);
+            int base = PIXEL_TO_IDX(xi, yj, w2, 0);
             triple_count = count*3;
             pixels[triple_count] = G[L+1][base];
             pixels[triple_count+1] = G[L+1][base+1];
@@ -317,8 +320,8 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 find_best_match(Na, wa, ha, Gs, ws, hs, levels, L, x, y, &bx, &by);
                 
                 // Unroll by CHANNELS then do scalar replacement:
-                int dst_base = pixel_to_idx(x, y, ws[L], 0);
-                int src_base = pixel_to_idx(bx, by, wa[L], 0);
+                int dst_base = PIXEL_TO_IDX(x, y, ws[L], 0);
+                int src_base = PIXEL_TO_IDX(bx, by, wa[L], 0);
                 int r0 = Ga[L][src_base];
                 int r1 = Ga[L][src_base + 1];
                 int r2 = Ga[L][src_base + 2];
@@ -372,7 +375,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < INPUT_SIZE; i++) {
         for (int j = 0; j < INPUT_SIZE; j++) {
             for (int c = 0; c < channels; c++) {
-                int idx = pixel_to_idx(i, j, INPUT_SIZE, c);
+                int idx = PIXEL_TO_IDX(i, j, INPUT_SIZE, c);
                 Ia[idx] = img[idx];
             }
         }

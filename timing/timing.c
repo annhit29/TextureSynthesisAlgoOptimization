@@ -5,7 +5,11 @@
 // #define TEXTURE_SYNTHESIS "../baseline/synth.c" 
 // #include TEXTURE_SYNTHESIS
 
-#ifdef OPT_5
+#if defined(OPT_5) || defined(OPT_6A)
+    #define OPT_5_PLUS
+#endif
+
+#ifdef OPT_5_PLUS
   // opt_5 version: texture_synthesis(int*Ia,int size,int outputSize,int levels)
   typedef int *(*synth_func)(int *Ia,
                             int  size,
@@ -36,6 +40,8 @@
     #include "../opt_4/synth.c"
 #elif OPT_5
     #include "../opt_5/synth.c"
+#elif OPT_6A
+    #include "../opt_6a/synth.c"
 #else
     #include "../baseline/synth.c" 
 #endif
@@ -260,7 +266,7 @@ int main(int argc, char **argv) {
     size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
     for(size_t o = 0; o < output_sizes_len; o++) {
         int output_size = output_sizes[o];
-#ifdef OPT_5
+#ifdef OPT_5_PLUS
         int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, LEVELS);
 #else
         int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, CHANNELS, LEVELS);
