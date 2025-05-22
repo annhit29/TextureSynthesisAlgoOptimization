@@ -55,11 +55,18 @@ Wrote difference image to diff.jpg
 
 ## Test2: Test if the outputs of the optimization and the baseline are equal
 (From the Team66 directory)
+
+For comparing a single pair of output files: 
 ```
 python3 testing/compare.py baseline/outputs/<output>.jpg opt_<FLAG_FOR_SYNTH_VER>/outputs/<output>.jpg
 ```
 
-If everything matches, we should see:
+For comparing a series of files for each output size, with files named `<output><size>.jpg`
+```
+python3 testing/compare.py baseline/outputs/<output> opt_<FLAG_FOR_SYNTH_VER>/outputs/<output>
+```
+
+If everything matches, we should see (for each pair of compared files):
 ```
 MSE: 0.0
 Max absolute diff: 0
