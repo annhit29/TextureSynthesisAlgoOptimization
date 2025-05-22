@@ -253,7 +253,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, i
     if (file_exists(noise_path)) {
         // load the fixed noise
         int w0, h0, c0;
-        unsigned char *noise = stbi_load(noise_path, &w0, &h0, &c0, 1);
+        unsigned char *noise = stbi_load(noise_path, &w0, &h0, &c0, 3);
         if (!noise || w0<outputSize || h0<outputSize) {
             fprintf(stderr,
               "Error: %s must be %dx%d grayscale\n",
