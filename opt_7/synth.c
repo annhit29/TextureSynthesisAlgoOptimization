@@ -111,7 +111,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
             }
         }
         // 2) Downsample with scalar replacement
-        int nw = cw / 2, nh = ch / 2;
+        int nw = cw >> 1, nh = ch >> 1;
         widths[L] = nw;
         heights[L] = nh;
         int *down = pyr[L];
@@ -238,9 +238,14 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         Gs[i]=alloc_int_buf(shift, shift,3);
     }*/
     int *Na = alloc_int_buf(size, size, 63);
+
+    int isz = size; 
+    int osz = outputSize; 
     for (int i = 0; i < levels; i++) {
-        Ga[i] = alloc_int_buf(i==0? size : size >> i, i==0? size : size >> i, CHANNELS);
-        Gs[i] = alloc_int_buf(outputSize >> i, outputSize >> i, CHANNELS);
+        Ga[i] = alloc_int_buf(isz, isz, CHANNELS);
+        Gs[i] = alloc_int_buf(osz, osz, CHANNELS);
+        isz >>= 1; 
+        osz >>= 1; 
     }
 
     // precompute offsets for upper neighborhood
