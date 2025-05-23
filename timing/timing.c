@@ -5,7 +5,7 @@
 // #define TEXTURE_SYNTHESIS "../baseline/synth.c" 
 // #include TEXTURE_SYNTHESIS
 
-#if defined(OPT_5) || defined(OPT_6A)
+#if defined(OPT_5) || defined(OPT_6A) || defined(OPT_6B)
     #define OPT_5_PLUS
 #endif
 
@@ -42,6 +42,8 @@
     #include "../opt_5/synth.c"
 #elif OPT_6A
     #include "../opt_6a/synth.c"
+#elif OPT_6B
+    #include "../opt_6b/synth.c"
 #else
     #include "../baseline/synth.c" 
 #endif
