@@ -5,6 +5,11 @@
 // #define TEXTURE_SYNTHESIS "../baseline/synth.c" 
 // #include TEXTURE_SYNTHESIS
 
+// only enable perf if we’re on Linux && the user asked for it
+#if defined(__linux__) && defined(USE_PERF)
+  #define HAVE_PERF
+#endif
+
 #if defined(OPT_5) || defined(OPT_6A) || defined(OPT_6B) || defined(OPT_7)
     #define OPT_5_PLUS
 #endif
@@ -76,20 +81,21 @@ int output_sizes[] = {OUTPUT_SIZES};
 #define MEASUREMENTS_DIR "measurements/"
 
 // perf_event_open support
-// #define USE_PERF // <- just for testing whether perf_event_open works. Please use -DUSE_PERF to enable perf_event_open
-#define _GNU_SOURCE // used to enable access to GNU/Linux-specific extensions and traditional functions that were omitted from the POSIX standard when writing code.
-// https://stackoverflow.com/questions/5582211/what-does-define-gnu-source-imply 
-#include <sys/types.h> // for pid_t
-#include <unistd.h> // for syscall()
-#include <sys/ioctl.h> // for ioctl()
-#include <linux/perf_event.h> // for perf_event_attr, PERF_COUNT_HW_*
-#include <asm/unistd.h> // for __NR_perf_event_open
-#include <string.h> // for memset()
-#include <stdio.h> // for perror()
-static int perf_event_open(struct perf_event_attr *attr, pid_t pid, int cpu, int group_fd, unsigned long flags) {
-    return syscall(__NR_perf_event_open, attr, pid, cpu, group_fd, flags);
-}
-
+#ifdef HAVE_PERF
+    // #define USE_PERF // <- just for testing whether perf_event_open works. Please use -DUSE_PERF to enable perf_event_open
+    #define _GNU_SOURCE // used to enable access to GNU/Linux-specific extensions and traditional functions that were omitted from the POSIX standard when writing code.
+    // https://stackoverflow.com/questions/5582211/what-does-define-gnu-source-imply 
+    #include <sys/types.h> // for pid_t
+    #include <unistd.h> // for syscall()
+    #include <sys/ioctl.h> // for ioctl()
+    #include <linux/perf_event.h> // for perf_event_attr, PERF_COUNT_HW_*
+    #include <asm/unistd.h> // for __NR_perf_event_open
+    #include <string.h> // for memset()
+    #include <stdio.h> // for perror()
+    static int perf_event_open(struct perf_event_attr *attr, pid_t pid, int cpu, int group_fd, unsigned long flags) {
+        return syscall(__NR_perf_event_open, attr, pid, cpu, group_fd, flags);
+    }
+#endif
 
 #ifdef __x86_64__
 double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, int channels, int levels) {
@@ -138,6 +144,7 @@ double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, i
 #endif
 
 #ifdef __x86_64__
+#ifdef HAVE_PERF // only define perf_test_perf() when HAVE_PERF is set
 // new: perf_event_open‐based tester
 double perf_test_perf(synth_func synth,int *Ia, int inputSize, int outputSize, int channels, int levels){
   struct perf_event_attr attr;
@@ -213,6 +220,7 @@ double perf_test_perf(synth_func synth,int *Ia, int inputSize, int outputSize, i
   return total_cycles / REP;
 }
 #endif
+#endif
 
 #ifdef __aarch64__
 double perf_test_vct(synth_func synth, int *Ia, int inputSize, int outputSize, int levels) {
@@ -263,7 +271,8 @@ double perf_test_vct(synth_func synth, int *Ia, int inputSize, int outputSize, i
 #ifdef __x86_64__
 void measurements(int *Ia, FILE *file) {
 //for Linux x86_64:
-#ifdef USE_PERF // use the flag -DUSE_PERF to switch between tsc and perf_event_open
+// #ifdef USE_PERF // use the flag -DUSE_PERF to switch between tsc and perf_event_open
+#ifdef HAVE_PERF
     fprintf(file, "perf_cycles");
     double (*tester)(synth_func,int*,int,int,int,int) = perf_test_perf;
 #else // for non-Linux x86_64:
