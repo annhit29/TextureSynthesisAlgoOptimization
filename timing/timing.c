@@ -47,7 +47,7 @@
 #elif OPT_7
     #include "../opt_7/synth.c"
 #else
-    #include "../baseline/synth.c" 
+    #include "../baseline/synth.c"
 #endif
 
 // #define DEBUG
@@ -72,10 +72,23 @@ int output_sizes[] = {OUTPUT_SIZES};
 
 
 #define CYCLES_REQUIRED 1e8
-#define REP 10
+#define REP 10 // number of repetitions for measurements
 #define MEASUREMENTS_DIR "measurements/"
 
-
+// perf_event_open support
+// #define USE_PERF // <- just for testing whether perf_event_open works. Please use -DUSE_PERF to enable perf_event_open
+#define _GNU_SOURCE // used to enable access to GNU/Linux-specific extensions and traditional functions that were omitted from the POSIX standard when writing code.
+// https://stackoverflow.com/questions/5582211/what-does-define-gnu-source-imply 
+#include <sys/types.h> // for pid_t
+#include <unistd.h> // for syscall()
+#include <sys/ioctl.h> // for ioctl()
+#include <linux/perf_event.h> // for perf_event_attr, PERF_COUNT_HW_*
+#include <asm/unistd.h> // for __NR_perf_event_open
+#include <string.h> // for memset()
+#include <stdio.h> // for perror()
+static int perf_event_open(struct perf_event_attr *attr, pid_t pid, int cpu, int group_fd, unsigned long flags) {
+    return syscall(__NR_perf_event_open, attr, pid, cpu, group_fd, flags);
+}
 
 
 #ifdef __x86_64__
@@ -121,6 +134,83 @@ double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, i
 
     cycles = total_cycles;
     return  cycles; 
+}
+#endif
+
+#ifdef __x86_64__
+// new: perf_event_open‐based tester
+double perf_test_perf(synth_func synth,int *Ia, int inputSize, int outputSize, int channels, int levels){
+  struct perf_event_attr attr;
+  memset(&attr,0,sizeof(attr));
+  attr.type = PERF_TYPE_HARDWARE;
+  attr.size = sizeof(attr);
+  attr.config = PERF_COUNT_HW_CPU_CYCLES;
+  attr.disabled = 1;
+  attr.exclude_kernel = 1;
+  attr.exclude_hv = 1;
+
+  int fd = perf_event_open(&attr, 0, -1, -1, 0);
+  if (fd < 0) { perror("perf_event_open"); return -1; }
+
+  double cycles = 0.;
+  long num_runs = 1; // 100
+  double multiplier = 1;
+  uint64_t count; // total cycles for num_runs
+
+  ssize_t ret; // for read() return value
+
+  // warm-up loop (same logic as in tsc-based tester)
+  do {
+    printf("num_runs: %ld, multiplier: %lf, cycles so far: %lf\n", num_runs, multiplier, cycles);
+    num_runs = num_runs * multiplier;
+    ioctl(fd, PERF_EVENT_IOC_RESET, 0);
+    ioctl(fd, PERF_EVENT_IOC_ENABLE, 0);
+    for (size_t i = 0; i < num_runs; i++) {
+      SYNTH_CALL(synth, Ia, inputSize, outputSize, levels);
+    }
+    ioctl(fd, PERF_EVENT_IOC_DISABLE, 0);
+
+    ret = read(fd, &count, sizeof(count));
+    if (ret < 0) {
+        perror("read perf counter");
+        close(fd);
+        return -1;
+    } else if (ret != sizeof(count)) {
+        fprintf(stderr, "short read (got %zd bytes)\n", ret);
+        close(fd);
+        return -1;
+    }
+
+    cycles = (double)count;
+    multiplier = (CYCLES_REQUIRED) / cycles;
+  } while (multiplier > 2);
+
+  // measured REP runs
+  printf("Run %d x %ld times for measurements...\n", REP, num_runs);
+  double total_cycles = 0.;
+
+  for (size_t j=0; j<REP; j++) {
+    ioctl(fd, PERF_EVENT_IOC_RESET,  0);
+    ioctl(fd, PERF_EVENT_IOC_ENABLE, 0);
+    for (long i=0; i<num_runs; i++) {
+        SYNTH_CALL(synth, Ia, inputSize, outputSize, levels);
+    }
+    ioctl(fd, PERF_EVENT_IOC_DISABLE, 0);
+    
+    ret = read(fd, &count, sizeof(count));
+    if (ret < 0) {
+        perror("read perf counter");
+        close(fd);
+        return -1;
+    } else if (ret != sizeof(count)) {
+        fprintf(stderr, "short read (got %zd bytes)\n", ret);
+        close(fd);
+        return -1;
+    }
+    total_cycles += (double)count / num_runs;
+  }
+  close(fd);
+  return total_cycles / REP;
 }
 #endif
 
@@ -171,12 +261,20 @@ double perf_test_vct(synth_func synth, int *Ia, int inputSize, int outputSize, i
 #endif
 
 #ifdef __x86_64__
-void measurements_tsc(int *Ia, FILE *file) {
-    fprintf(file, "tsc_x86"); 
+void measurements(int *Ia, FILE *file) {
+//for Linux x86_64:
+#ifdef USE_PERF // use the flag -DUSE_PERF to switch between tsc and perf_event_open
+    fprintf(file, "perf_cycles");
+    double (*tester)(synth_func,int*,int,int,int,int) = perf_test_perf;
+#else // for non-Linux x86_64:
+    fprintf(file, "tsc_x86");
+    double (*tester)(synth_func,int*,int,int,int,int) = perf_test_tsc;
+#endif
+
     size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
-    for(size_t o = 0; o < output_sizes_len; o++) {
+    for (size_t o=0; o<output_sizes_len; o++) {
         int outputSize = output_sizes[o];
-        double cycles = perf_test_tsc(&texture_synthesis, Ia, INPUT_SIZE, outputSize, CHANNELS, LEVELS);
+        double cycles = tester(&texture_synthesis, Ia, INPUT_SIZE, outputSize, CHANNELS, LEVELS);
         fprintf(file, ", %lf", cycles);
     }
     fprintf(file, "\n"); 
@@ -217,7 +315,7 @@ void vary_output_size(int *Ia, char *file_name_measurements) {
     }
     fprintf(file, "\n");
 #ifdef __x86_64__
-    measurements_tsc(Ia, file);
+    measurements(Ia, file);
 #endif
 #ifdef __aarch64__
     measurements_vct(Ia, file);
