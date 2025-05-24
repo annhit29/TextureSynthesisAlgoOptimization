@@ -15,6 +15,28 @@ This is a python implementation for Fast Texture synthesis using Tree-structured
 3. Define a flag for this version in the timing.c file
 
 # Timing & measurements
+
+## Using Make
+Go to the `team66/build` directory and run the following commands from there. 
+
+Compile: 
+- `make`: compiles the baseline and all optimizations
+- `make <opt>`: compiles the version given by `<opt>`, where `<opt>` in {`baseline`, `opt_X`}
+
+Run: 
+- `make run OPT=<opt>`: runs the corresponding optimization
+    - Uses `team66/inputs/input_textures/INPUT_IMG` as the input image
+    - Writes the output texture for each size `<size>` to `team66/<opt>/outputs/OUTPUT_IMG<size>.jpg`
+    - Writes the timing measurements into `team66/<opt>/measurements/RESULT_NAME.csv`
+    
+    where `INPUT_IMG`, `OUTPUT_IMG`, `RESULT_NAME` can be given as additional, optional arguments to `make run`
+- `make run_output OPT=<opt>`: same as above, but only outputs the generated textures and does not run the timing measurements
+
+Clean: 
+- `make clean`: removes all the binaries from the directory
+
+
+## Without Make
 1. Go to directory of optimization version (Make sure you run the compile & run commands from there!!!!)
 2. Compile: (Run without flag for baseline implementation.)
     ```
@@ -22,38 +44,21 @@ This is a python implementation for Fast Texture synthesis using Tree-structured
     ```
 3. Run: 
     ```
-    ./timing ../inputs/input_textures/<input>.jpg outputs/<output>.jpg [measurement_filename]
+    ./timing ../inputs/input_textures/<input>.jpg outputs/<output> [measurements/<measurement_filename>]
     ```
     - argv[1]: input JPG image
-    - argv[2]: name for the output JPG image
-    - argv[3]: name for the measurments file. 
+    - argv[2]: path to + name for the output JPG image. 
+        Should be given without the `.jpg` suffix!
+    - argv[3]: path to + name for the measurments file. 
         Should be given without the `.csv` suffix!
-        Optional: if not given, the output for the smallest output size is produced, but no measurements are taken. 
+        <b>Optional:</b> if not given, the output for the smallest output size is produced, but no measurements are taken. 
     
 
 
 # Tests
-## Test1: Test if the output of synth.py and synth.c is equal
-1. Generate a fixed “initial_noise.jpg” from Python, which is our `Is` value
-2. The Python synthesizer (synth.py) loads that `Is` instead of making a new random `Is`, and run synth.py: 
-    ```
-    python3 synth.py
-    ```
-3. The translated C version synthesizer (synth.c) loads that same `Is`, and run synth.c:
-    ```
-    gcc -std=c99 -O0 -o synth synth.c -lm
-    ./synth input1.jpg output_c.jpg
-    ```
-4. `python3 compare.py output.jpg output_c.jpg`
 
-If everything matches, we should see:
-```
-MSE: 0.0
-Max absolute diff: 0
-Wrote difference image to diff.jpg
-```
 
-## Test2: Test if the outputs of the optimization and the baseline are equal
+## Test if the outputs of the optimization and the baseline are equal
 (From the Team66 directory)
 
 For comparing a single pair of output files: 
