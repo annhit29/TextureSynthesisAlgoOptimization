@@ -11,17 +11,19 @@ CFLAGS = -std=c99                                        \
          -ftree-vectorize
 
 # Source file
-SRC = timing/timing.c
+SRC = ../timing/timing.c
 
 # List of supported optimization versions
-OPTS = baseline opt_0 opt_1 opt_2 opt_3 opt_4 opt_5 opt_6 opt_7
+OPTS = baseline opt_0 opt_1 opt_2 opt_3 opt_4 opt_5 opt_6a opt_7
 
 # Arguments for runtime (override via command line if needed)
-INPUT_IMG ?= inputs/input_textures/Green0000.jpg
-# OUTPUT_IMG ?= opt_5/outputs/output.jpg
-OUTPUT_IMG ?= $(OPT)/outputs/output.jpg
-# RESULT_NAME ?= opt_5/result
-RESULT_NAME ?= $(OPT)_result
+INPUT_IMG ?= Green0000.jpg
+OUTPUT_IMG ?= output
+RESULT_NAME ?= result
+
+INPUT_PATH = ../inputs/input_textures/${INPUT_IMG}
+OUTPUT_PATH = ../${OPT}/outputs/${OUTPUT_IMG}
+RESULT_PATH = ../${OPT}/measurements/${RESULT_NAME}
 
 # Default target: build all versions
 all: $(OPTS)
@@ -47,15 +49,19 @@ opt_4:
 
 opt_5:
 	$(CC) $(CFLAGS) -DOPT_5 -o timing_opt_5 $(SRC) -lm
-opt_6:
-	$(CC) $(CFLAGS) -DOPT_6A -o timing_opt_6 $(SRC) -lm
+opt_6a:
+	$(CC) $(CFLAGS) -DOPT_6A -o timing_opt_6a $(SRC) -lm
 opt_7:
 	$(CC) $(CFLAGS) -DOPT_7 -o timing_opt_7 $(SRC) -lm
 
 # Run a compiled binary (e.g., `make run OPT=opt_2`)
 run:
-	@echo "Running: ./timing_$(OPT) $(INPUT_IMG) $(OUTPUT_IMG) $(RESULT_NAME)"
-	./timing_$(OPT) $(INPUT_IMG) $(OUTPUT_IMG) $(RESULT_NAME)
+	@echo "Running: ./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)"
+	./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)
+
+run_output:
+	@echo "Running: ./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH)"
+	./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH)
 
 # Clean all binaries
 clean:

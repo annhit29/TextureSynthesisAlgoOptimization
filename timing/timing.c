@@ -308,9 +308,8 @@ void measurements_vct(int *Ia, FILE *file){
 
 void vary_output_size(int *Ia, char *file_name_measurements) {
     FILE *file; 
-    char *filepath = malloc(strlen(MEASUREMENTS_DIR) + strlen(file_name_measurements) + 5); 
-    strcpy(filepath, MEASUREMENTS_DIR); 
-    strcat(filepath, file_name_measurements); 
+    char *filepath = malloc(strlen(file_name_measurements) + 5); 
+    strcpy(filepath, file_name_measurements); 
     strcat(filepath, ".csv");
     file = fopen(filepath, "w+");
     free(filepath); 
