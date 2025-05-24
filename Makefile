@@ -17,38 +17,40 @@ SRC = timing/timing.c
 OPTS = baseline opt_0 opt_1 opt_2 opt_3 opt_4 opt_5 opt_6 opt_7
 
 # Arguments for runtime (override via command line if needed)
-INPUT_IMG ?= ../inputs/input_textures/Green0000.jpg
-OUTPUT_IMG ?= opt_5/outputs/output.jpg
-RESULT_NAME ?= opt_5/result
+INPUT_IMG ?= inputs/input_textures/Green0000.jpg
+# OUTPUT_IMG ?= opt_5/outputs/output.jpg
+OUTPUT_IMG ?= $(OPT)/outputs/output.jpg
+# RESULT_NAME ?= opt_5/result
+RESULT_NAME ?= $(OPT)_result
 
 # Default target: build all versions
 all: $(OPTS)
 
 # Individual compilation targets
 baseline:
-	$(CC) $(CFLAGS) -o timing_baseline $(SRC)
+	$(CC) $(CFLAGS) -o timing_baseline $(SRC) -lm
 
 opt_0:
-	$(CC) $(CFLAGS) -DOPT_0 -o timing_opt_0 $(SRC)
+	$(CC) $(CFLAGS) -DOPT_0 -o timing_opt_0 $(SRC) -lm
 
 opt_1:
-	$(CC) $(CFLAGS) -DOPT_1 -o timing_opt_1 $(SRC)
+	$(CC) $(CFLAGS) -DOPT_1 -o timing_opt_1 $(SRC) -lm
 
 opt_2:
-	$(CC) $(CFLAGS) -DOPT_2 -o timing_opt_2 $(SRC)
+	$(CC) $(CFLAGS) -DOPT_2 -o timing_opt_2 $(SRC) -lm
 
 opt_3:
-	$(CC) $(CFLAGS) -DOPT_3 -o timing_opt_3 $(SRC)
+	$(CC) $(CFLAGS) -DOPT_3 -o timing_opt_3 $(SRC) -lm
 
 opt_4:
-	$(CC) $(CFLAGS) -DOPT_4 -o timing_opt_4 $(SRC)
+	$(CC) $(CFLAGS) -DOPT_4 -o timing_opt_4 $(SRC) -lm
 
 opt_5:
-	$(CC) $(CFLAGS) -DOPT_5 -o timing_opt_5 $(SRC)
+	$(CC) $(CFLAGS) -DOPT_5 -o timing_opt_5 $(SRC) -lm
 opt_6:
-	$(CC) $(CFLAGS) -DOPT_6A -o timing_opt_6 $(SRC)
+	$(CC) $(CFLAGS) -DOPT_6A -o timing_opt_6 $(SRC) -lm
 opt_7:
-	$(CC) $(CFLAGS) -DOPT_7 -o timing_opt_7 $(SRC)
+	$(CC) $(CFLAGS) -DOPT_7 -o timing_opt_7 $(SRC) -lm
 
 # Run a compiled binary (e.g., `make run OPT=opt_2`)
 run:

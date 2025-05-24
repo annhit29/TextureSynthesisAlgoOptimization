@@ -6,7 +6,7 @@
 // #include TEXTURE_SYNTHESIS
 
 // only enable perf if we’re on Linux && the user asked for it
-#if defined(__linux__) && defined(USE_PERF)
+#if defined(__linux__) && defined(USE_PERF) // use -DUSE_PERF to let HAVE_PERF be defined, so to enable perf_event_open
   #define HAVE_PERF
 #endif
 
