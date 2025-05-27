@@ -14,7 +14,7 @@ CFLAGS = -std=c99                                        \
 SRC = ../timing/timing.c
 
 # List of supported optimization versions
-OPTS = baseline opt_0 opt_1 opt_2 opt_3 opt_4 opt_5 opt_6a opt_7
+OPTS = baseline opt_0 opt_1 opt_2 opt_3 opt_4 opt_5 opt_6a opt_7 opt_8
 
 # Arguments for runtime (override via command line if needed)
 INPUT_IMG ?= Green0000.jpg
@@ -53,6 +53,8 @@ opt_6a:
 	$(CC) $(CFLAGS) -DOPT_6A -o timing_opt_6a $(SRC) -lm
 opt_7:
 	$(CC) $(CFLAGS) -DOPT_7 -o timing_opt_7 $(SRC) -lm
+opt_8:
+	$(CC) $(CFLAGS) -DOPT_8 -o timing_opt_8 $(SRC) -lm
 
 # Run a compiled binary (e.g., `make run OPT=opt_2`)
 run:

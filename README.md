@@ -30,6 +30,7 @@ Run:
     - Writes the timing measurements into `team66/<opt>/measurements/RESULT_NAME.csv`
     
     where `INPUT_IMG`, `OUTPUT_IMG`, `RESULT_NAME` can be given as additional, optional arguments to `make run`
+    Remember to `mkdir` `team66/<opt>/measurements` and `team66/<opt>/outputs` before running.
 - `make run_output OPT=<opt>`: same as above, but only outputs the generated textures and does not run the timing measurements
 
 Clean: 
