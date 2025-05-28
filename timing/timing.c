@@ -10,7 +10,7 @@
   #define HAVE_PERF
 #endif
 
-#if defined(OPT_5) || defined(OPT_6A) || defined(OPT_6B) || defined(OPT_7) || defined(OPT_8)
+#if defined(OPT_5) || defined(OPT_6A) || defined(OPT_6B) || defined(OPT_7) || defined(OPT_8) || defined(OPT_9)
     #define OPT_5_PLUS
 #endif
 
@@ -53,6 +53,8 @@
     #include "../opt_7/synth.c"
 #elif OPT_8
     #include "../opt_8/synth.c"
+#elif OPT_9
+    #include "../opt_9/synth.c"
 #else
     #include "../baseline/synth.c"
 #endif
