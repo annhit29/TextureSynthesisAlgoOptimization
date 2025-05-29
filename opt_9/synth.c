@@ -18,9 +18,6 @@
 
 #define PIXEL_TO_IDX_ORI(x, y, size, c) ((x * size + y) * CHANNELS + c)
 #define PIXEL_TO_IDX(x, y, size) (x * size + y)
-// #define PIXEL_TO_IDX_R(x, y, size) (x * size + y)
-// #define PIXEL_TO_IDX_G(x, y, size) (size * size + x * size + y)
-// #define PIXEL_TO_IDX_B(x, y, size) (size * size * 2 + x * size + y)
 
 // 5×5 Gaussian kernel normalized by 1/256
 static const double kernel[5][5] = {
@@ -80,17 +77,18 @@ Build a Gaussian pyramid of `levels` levels from a square image of size `size`×
 static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int widths[], int heights[], double *blur) {
     // Level 0 = original
     widths[0] = heights[0] = size;
-    memcpy(pyr[0], image, sizeof(int)*(size+4)*(size+4)*CHANNELS);
+    memcpy(pyr[0], image, sizeof(int)*size*size*CHANNELS);
     
     // Build subsequent levels by blur→downsample
     int *current = pyr[0];
     int cw = size, ch = size;
-    int cw_real = cw + 4; // +4 for padding
+    int cw_real = cw;
 
     // actual computation
     for (int L = 1; L < levels; L++) {
         // 1) Blur with scalar replacement across channels
         int offset = cw_real * cw_real; // size of 1 channel in current level
+        int offset2 = offset * 2; // size of 2 channels in current level
         for (int i = 0; i < ch; i++) {
             for (int j = 0; j < cw; j++) {
                 // unroll by CHANNELS then do scalar replacement:
@@ -98,120 +96,44 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                 // 5×5 convolution
                 for (int ki = 0; ki < 5; ki++) {
                     for (int kj = 0; kj < 5; kj++) {
-                        int ii = i + ki;
-                        int jj = j + kj;
+                        int ii = (i + ki - 2 + ch) % ch;
+                        int jj = (j + kj - 2 + cw) % cw;
                         int base = PIXEL_TO_IDX(ii, jj, cw_real);
                         double kval = kernel[ki][kj];
                         double p0 = current[base];
                         double p1 = current[offset + base];
-                        double p2 = current[offset*2 + base];
+                        double p2 = current[offset2 + base];
                         sum0 += kval * p0;
                         sum1 += kval * p1;
                         sum2 += kval * p2;
                     }
                 }
-                int out_base = PIXEL_TO_IDX(i+2, j+2, cw_real);
+                int out_base = PIXEL_TO_IDX(i, j, cw_real);
                 blur[out_base] = sum0;
                 blur[offset + out_base] = sum1;
-                blur[offset*2 + out_base] = sum2;
+                blur[offset2 + out_base] = sum2;
             }
         }
 
         // 2) Downsample with scalar replacement
         int nw = cw / 2, nh = ch / 2;
-        int nw_real = nw + 4;
+        int nw_real = nw;
         widths[L] = nw;
         heights[L] = nh;
         int *down = pyr[L];
         int offset_dst = nw_real * nw_real;
+        int offset_dst2 = offset_dst * 2;
         for (int i = 0; i < nh; i++) {
             for (int j = 0; j < nw; j++) {
                 // unroll by CHANNELS then do scalar replacement:
-                int src_base = PIXEL_TO_IDX(2*i+2, 2*j+2, cw_real);
+                int src_base = PIXEL_TO_IDX(2*i, 2*j, cw_real);
                 double b0 = blur[src_base];
                 double b1 = blur[offset + src_base];
-                double b2 = blur[offset*2 + src_base];
-                int dst_base = PIXEL_TO_IDX(i+2, j+2, nw_real);
+                double b2 = blur[offset2 + src_base];
+                int dst_base = PIXEL_TO_IDX(i, j, nw_real);
                 down[dst_base] = (int)b0;
                 down[offset_dst + dst_base] = (int)b1;
-                down[offset_dst*2 + dst_base] = (int)b2;
-            }
-        }
-
-        // Copy the padding
-        int dst_idx, src_idx;
-        for (int i = 0; i < 2; i++) {
-            for (int j = 2; j < nw+2; j++) {
-                dst_idx = PIXEL_TO_IDX(i, j, nw_real);
-                src_idx = PIXEL_TO_IDX(i+nh, j, nw_real);
-                down[dst_idx] = down[src_idx];
-                down[offset_dst + dst_idx] = down[offset_dst + src_idx];
-                down[offset_dst*2 + dst_idx] = down[offset_dst*2 + src_idx];
-            }
-        }
-        for (int i = 2; i < nh+2; i++) {
-            for (int j = 0; j < 2; j++) {
-                dst_idx = PIXEL_TO_IDX(i, j, nw_real);
-                src_idx = PIXEL_TO_IDX(i, j+nw, nw_real);
-                down[dst_idx] = down[src_idx];
-                down[offset_dst + dst_idx] = down[offset_dst + src_idx];
-                down[offset_dst*2 + dst_idx] = down[offset_dst*2 + src_idx];
-            }
-        }
-        for (int i = nh+2;i < nh+4;i ++) {
-            for (int j = 2; j < nw+2; j++) {
-                dst_idx = PIXEL_TO_IDX(i, j, nw_real);
-                src_idx = PIXEL_TO_IDX(i-nh, j, nw_real);
-                down[dst_idx] = down[src_idx];
-                down[offset_dst + dst_idx] = down[offset_dst + src_idx];
-                down[offset_dst*2 + dst_idx] = down[offset_dst*2 + src_idx];
-            }
-        }
-        for (int i = 2; i < nh+2; i++) {
-            for (int j = nw+2; j < nw+4; j++) {
-                dst_idx = PIXEL_TO_IDX(i, j, nw_real);
-                src_idx = PIXEL_TO_IDX(i, j-nw, nw_real);
-                down[dst_idx] = down[src_idx];
-                down[offset_dst + dst_idx] = down[offset_dst + src_idx];
-                down[offset_dst*2 + dst_idx] = down[offset_dst*2 + src_idx];
-            }
-        }
-
-        // Copy the corners
-        for (int i = 0; i < 2; i++) {
-            for (int j = 0; j < 2; j++) {
-                dst_idx = PIXEL_TO_IDX(i, j, nw_real);
-                src_idx = PIXEL_TO_IDX(i+nh, j+nw, nw_real);
-                down[dst_idx] = down[src_idx];
-                down[offset_dst + dst_idx] = down[offset_dst + src_idx];
-                down[offset_dst*2 + dst_idx] = down[offset_dst*2 + src_idx];
-            }
-        }
-        for (int i = 0; i < 2; i++) {
-            for (int j = nw+2; j < nw+4; j++) {
-                dst_idx = PIXEL_TO_IDX(i, j, nw_real);
-                src_idx = PIXEL_TO_IDX(i+nh, j-nw, nw_real);
-                down[dst_idx] = down[src_idx];
-                down[offset_dst + dst_idx] = down[offset_dst + src_idx];
-                down[offset_dst*2 + dst_idx] = down[offset_dst*2 + src_idx];
-            }
-        }
-        for (int i = nh+2; i < nh+4; i++) {
-            for (int j = 0; j < 2; j++) {
-                dst_idx = PIXEL_TO_IDX(i, j, nw_real);
-                src_idx = PIXEL_TO_IDX(i-nh, j+nw, nw_real);
-                down[dst_idx] = down[src_idx];
-                down[offset_dst + dst_idx] = down[offset_dst + src_idx];
-                down[offset_dst*2 + dst_idx] = down[offset_dst*2 + src_idx];
-            }
-        }
-        for (int i = nh+2; i < nh+4; i++) {
-            for (int j = nw+2; j < nw+4; j++) {
-                dst_idx = PIXEL_TO_IDX(i, j, nw_real);
-                src_idx = PIXEL_TO_IDX(i-nh, j-nw, nw_real);
-                down[dst_idx] = down[src_idx];
-                down[offset_dst + dst_idx] = down[offset_dst + src_idx];
-                down[offset_dst*2 + dst_idx] = down[offset_dst*2 + src_idx];
+                down[offset_dst2 + dst_base] = (int)b2;
             }
         }
 
@@ -228,39 +150,38 @@ static int build_neighborhood(
     int **G, int *widths, int *heights, int levels, int L, int x, int y, int *pixels) {
     const int neigh_n = 12;
 
-    int x_real = x + 2;
-    int y_real = y + 2;
-
-    int w = widths[L] + 4;
+    int h = heights[L], w = widths[L];
     int offset = w * w;
+    int offset2 = offset * 2;
     int count = 0;
     // lower level neighbors
     for (int k = 0; k < neigh_n; k++) {
         // unroll by CHANNELS then do scalar replacement:
-        int xi = x_real + neigh[k][0];
-        int yj = y_real + neigh[k][1];
+        int xi = (x + neigh[k][0] + h) % h;
+        int yj = (y + neigh[k][1] + w) % w;
         int base = PIXEL_TO_IDX(xi, yj, w);
         pixels[count] = G[L][base];
         pixels[21 + count] = G[L][offset + base];
-        pixels[42 + count] = G[L][offset*2 + base];
+        pixels[42 + count] = G[L][offset2 + base];
         
         count++;
     }
     // upper level neighbors
-    int x_half_real = x / 2 + 2;
-    int y_half_real = y / 2 + 2;
+    int x_half_real = x / 2;
+    int y_half_real = y / 2;
     if (L < levels-1) {
         int h2 = heights[L+1], w2 = widths[L+1];
-        int w2_real = w2 + 4;
-        int offset2 = w2_real * w2_real;
+        int w_up_real = widths[L+1];
+        int offset_up = w_up_real * w_up_real;
+        int offset_up2 = offset_up * 2;
         for (int k = 0; k < up_n; k++) {
             // unroll by CHANNELS then do scalar replacement:
-            int xi = x_half_real + up_neigh[k][0];
-            int yj = y_half_real + up_neigh[k][1];
-            int base = PIXEL_TO_IDX(xi, yj, w2_real);
+            int xi = (x_half_real + up_neigh[k][0] + h2) % h2;
+            int yj = (y_half_real + up_neigh[k][1] + w2) % w2;
+            int base = PIXEL_TO_IDX(xi, yj, w_up_real);
             pixels[count] = G[L+1][base];
-            pixels[21 + count] = G[L+1][offset2 + base];
-            pixels[42 + count] = G[L+1][offset2*2 + base];
+            pixels[21 + count] = G[L+1][offset_up + base];
+            pixels[42 + count] = G[L+1][offset_up2 + base];
 
             count++;
         }
@@ -283,7 +204,6 @@ static void find_best_match(
     double bestC = 1e300;
     int bx = 0, by = 0;
     int H = ha[L], W = wa[L];
-    int triple_i=0;
     // actual computation
     for (int x = 0; x < H; x++) {
         for (int y = 0; y < W; y++) {
@@ -321,24 +241,21 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     // Na[size >> levels][size >> levels][21][channels];
     int *Na = alloc_int_buf(size, size, 63);
     for (int i = 0; i < levels; i++) {
-        int size_a = (size >> i) + 4;
-        int size_s = (outputSize >> i) + 4;
+        int size_a = (size >> i);
+        int size_s = (outputSize >> i);
         Ga[i] = alloc_int_buf(size_a, size_a, CHANNELS);
         Gs[i] = alloc_int_buf(size_s, size_s, CHANNELS);
     }
-    int *Ia_reorder = alloc_int_buf(size+4, size+4, CHANNELS);
-    int offset = (size+4) * (size+4); // size of 1 channel in Ia_reorder
-    for (int i = 0; i < size+4; i++) {
-        for (int j = 0; j < size+4; j++) {
-            // int i_ori = i < 2 ? (size+i) : (i >= size+2 ? i-size : i-2);
-            // int j_ori = j < 2 ? (size+j) : (j >= size+2 ? j-size : j-2);
-            int i_ori = ((i-2) + size) % size;
-            int j_ori = ((j-2) + size) % size;
-            int idx = PIXEL_TO_IDX(i, j, size+4);
-            int idx_ori = PIXEL_TO_IDX_ORI(i_ori, j_ori, size, 0);
+    int *Ia_reorder = alloc_int_buf(size, size, CHANNELS);
+    int offset = size * size; // size of 1 channel in Ia_reorder
+    int offset2 = offset * 2;
+    for (int i = 0; i < size; i++) {
+        for (int j = 0; j < size; j++) {
+            int idx = PIXEL_TO_IDX(i, j, size);
+            int idx_ori = PIXEL_TO_IDX_ORI(i, j, size, 0);
             Ia_reorder[idx] = Ia[idx_ori];
             Ia_reorder[offset + idx] = Ia[idx_ori + 1];
-            Ia_reorder[offset*2 + idx] = Ia[idx_ori + 2];
+            Ia_reorder[offset2 + idx] = Ia[idx_ori + 2];
         }
     }
 
@@ -346,7 +263,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     precompute_offsets();
     
     // 1) init white noise of size outputSize
-    int *Is = alloc_int_buf(outputSize+4, outputSize+4, CHANNELS);
+    int *Is = alloc_int_buf(outputSize, outputSize, CHANNELS);
 
     char *noise_path = malloc(strlen("../inputs/initial_noise256.jpg")+1);
     strcpy(noise_path, "../inputs/initial_noise");
@@ -366,18 +283,15 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
         // for (int i = 0; i < outputSize*outputSize*CHANNELS; i++)
         //     Is[i] = noise[i];
-        offset = (outputSize+4) * (outputSize+4);
-        for (int i = 0; i < outputSize+4; i++) {
-            for (int j = 0; j < outputSize+4; j++) {
-                // int i_ori = i < 2 ? (outputSize+i-2) : (i >= outputSize+2 ? i-outputSize : i-2);
-                // int j_ori = j < 2 ? (outputSize+j-2) : (j >= outputSize+2 ? j-outputSize : j-2);
-                int i_ori = ((i-2) + outputSize) % outputSize;
-                int j_ori = ((j-2) + outputSize) % outputSize;
-                int idx = PIXEL_TO_IDX(i, j, outputSize+4);
-                int idx_ori = PIXEL_TO_IDX_ORI(i_ori, j_ori, outputSize, 0);
+        offset = outputSize * outputSize; // size of 1 channel in Is
+        offset2 = offset * 2;
+        for (int i = 0; i < outputSize; i++) {
+            for (int j = 0; j < outputSize; j++) {
+                int idx = PIXEL_TO_IDX(i, j, outputSize);
+                int idx_ori = PIXEL_TO_IDX_ORI(i, j, outputSize, 0);
                 Is[idx] = noise[idx_ori];
                 Is[offset + idx] = noise[idx_ori + 1];
-                Is[offset*2 + idx] = noise[idx_ori + 2];
+                Is[offset2 + idx] = noise[idx_ori + 2];
             }
         }
         stbi_image_free(noise);
@@ -385,12 +299,12 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     else {
         // generate fresh random noise
         srand((unsigned)time(NULL));
-        for (int i = 0; i < (outputSize+4)*(outputSize+4)*CHANNELS; i++)
+        for (int i = 0; i < outputSize*outputSize*CHANNELS; i++)
             Is[i] = rand() % 256;
     }
 
     //since outputSize > size, allocate a larger buffer  that is big enough for both pyramids.
-    double *blur = malloc(sizeof(double) * (outputSize+4) * (outputSize+4) * CHANNELS);
+    double *blur = malloc(sizeof(double) * outputSize * outputSize * CHANNELS);
     if (!blur) { perror("malloc"); exit(1); }
 
     // 2) make pyramids
@@ -419,10 +333,12 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
             }
         }
 
-        int ws_real = ws[L] + 4;
-        int wa_real = wa[L] + 4;
+        int ws_real = ws[L];
+        int wa_real = wa[L];
         int offset_s = ws_real * ws_real;
+        int offset_s2 = offset_s * 2;
         int offset_a = wa_real * wa_real;
+        int offset_a2 = offset_a * 2;
         for (int x = 0; x < hs[L]; x++) {
             for (int y = 0; y < ws[L]; y++) {
                 int bx, by;
@@ -433,10 +349,10 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 int base_a = PIXEL_TO_IDX(bx, by, wa_real);
                 int r0 = Ga[L][base_a];
                 int r1 = Ga[L][offset_a + base_a];
-                int r2 = Ga[L][offset_a*2 + base_a];
+                int r2 = Ga[L][offset_a2 + base_a];
                 Gs[L][base_s] = r0;
                 Gs[L][offset_s + base_s] = r1;
-                Gs[L][offset_s*2 + base_s] = r2;
+                Gs[L][offset_s2 + base_s] = r2;
             }
         }
     }
@@ -447,15 +363,16 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     // the final synthesized image is Gs[0]
     // int *out = Gs[0];
     int *out = alloc_int_buf(outputSize, outputSize, CHANNELS);
-    int ws_real = ws[0] + 4;
+    int ws_real = ws[0];
     int offset0 = (ws_real * ws_real);
+    int offset0_2 = offset0 * 2;
     for (int i = 0;i < outputSize; i++) {
         for (int j = 0; j < outputSize; j++) {
             int idx_out = PIXEL_TO_IDX_ORI(i, j, outputSize, 0);
-            int idx_in = PIXEL_TO_IDX(i+2, j+2, ws_real);
+            int idx_in = PIXEL_TO_IDX(i, j, ws_real);
             out[idx_out] = Gs[0][idx_in];
             out[idx_out + 1] = Gs[0][offset0 + idx_in];
-            out[idx_out + 2] = Gs[0][offset0*2 + idx_in];
+            out[idx_out + 2] = Gs[0][offset0_2 + idx_in];
         }
     }
 
