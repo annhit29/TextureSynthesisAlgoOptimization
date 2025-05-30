@@ -16,6 +16,10 @@
 #define LEVELS         5    // number of pyramid levels
 #define CHANNELS       3    // number of channels in the image
 
+#ifdef OPCOUNT
+    unsigned long op_count; 
+#endif
+
 #define PIXEL_TO_IDX(x, y, size, c) ((x * size + y) * CHANNELS + c)
 
 // 5×5 Gaussian kernel normalized by 1/256
@@ -102,9 +106,15 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                         sum0 += kval * p0;
                         sum1 += kval * p1;
                         sum2 += kval * p2;
+                        #ifdef OPCOUNT
+                            op_count += (2*4) + 4 + (3 * 2); // 4 for PIXEL_TO_IDX
+                        #endif 
                     }
                 }
                 int out_base = PIXEL_TO_IDX(i, j, cw, 0);
+                #ifdef OPCOUNT
+                    op_count += 4; // 4 for PIXEL_TO_IDX
+                #endif 
                 blur[out_base + 0] = sum0;
                 blur[out_base + 1] = sum1;
                 blur[out_base + 2] = sum2;
@@ -112,6 +122,9 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
         }
         // 2) Downsample with scalar replacement
         int nw = cw / 2, nh = ch / 2;
+        #ifdef OPCOUNT
+            op_count += 2; 
+        #endif 
         widths[L] = nw;
         heights[L] = nh;
         int *down = pyr[L];
@@ -126,6 +139,9 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                 down[dst_base] = (int)b0;
                 down[dst_base + 1] = (int)b1;
                 down[dst_base + 2] = (int)b2;
+                #ifdef OPCOUNT
+                    op_count += 2 * 4; // 4 for PIXEL_TO_IDX
+                #endif 
             }
         }
 
@@ -155,6 +171,9 @@ static int build_neighborhood(
         pixels[triple_count] = G[L][base];
         pixels[triple_count+1] = G[L][base+1];
         pixels[triple_count+2] = G[L][base+2];
+        #ifdef OPCOUNT
+            op_count += (2*3) + (2*2) + 4; // 4 for PIXEL_TO_IDX 
+        #endif
         
         count++;
     }
@@ -170,6 +189,9 @@ static int build_neighborhood(
             pixels[triple_count] = G[L+1][base];
             pixels[triple_count+1] = G[L+1][base+1];
             pixels[triple_count+2] = G[L+1][base+2];
+            #ifdef OPCOUNT
+                op_count += (2*4) + (2*2) + 4; // 4 for PIXEL_TO_IDX 
+            #endif
 
             count++;
         }
@@ -195,6 +217,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     }*/
     int *Na = alloc_int_buf(size, size, 63);
     for (int i = 0; i < levels; i++) {
+        #ifdef OPCOUNT
+            op_count += 2+2; 
+        #endif
         Ga[i] = alloc_int_buf(i==0? size : size >> i, i==0? size : size >> i, CHANNELS);
         Gs[i] = alloc_int_buf(outputSize >> i, outputSize >> i, CHANNELS);
     }
@@ -267,6 +292,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         int Wa=wa[L];
         for (int x = 0; x < H; x++) {
             for (int y = 0; y < Wa; y++) {
+                #ifdef OPCOUNT
+                    op_count += 4; 
+                #endif
                 build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*63]);
             }
         }
@@ -298,8 +326,14 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                             double d1 = pNa[i*3 + 1] - Ns[i*3 + 1];
                             double d2 = pNa[i*3 + 2] - Ns[i*3 + 2];
                             C += d0*d0 + d1*d1 + d2*d2;
+                            #ifdef OPCOUNT
+                                op_count += 3 + 6; // without index calc
+                            #endif
                         }
                 
+                        #ifdef OPCOUNT
+                            op_count += 1; // comparison
+                        #endif
                         if (C < bestC) {
                             bestC = C;
                             bx = x; by = y;
@@ -311,7 +345,10 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 // Unroll by CHANNELS then do scalar replacement:
                 int dst_base = PIXEL_TO_IDX(xs, ys, ws[L], 0);
                 int src_base = PIXEL_TO_IDX(bx, by, wa[L], 0);
-                int r0 = Ga[L][src_base];
+                #ifdef OPCOUNT
+                    op_count += 2*4; // 4 for PIXEL_TO_IDX
+                #endif
+               int r0 = Ga[L][src_base];
                 int r1 = Ga[L][src_base + 1];
                 int r2 = Ga[L][src_base + 2];
                 Gs[L][dst_base] = r0;
@@ -364,7 +401,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < INPUT_SIZE; i++) {
         for (int j = 0; j < INPUT_SIZE; j++) {
             for (int c = 0; c < channels; c++) {
-                int idx = PIXEL_TO_IDX(i, j, INPUT_SIZE, c);
+                int idx = pixel_to_idx(i, j, INPUT_SIZE, c);
                 Ia[idx] = img[idx];
             }
         }
