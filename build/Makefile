@@ -65,15 +65,15 @@ opcount_opt_0:
 	$(CC) $(CFLAGS) -DOPT_0 -DOPCOUNT -o $@ $(SRC) -lm
 
 # Run a compiled binary (e.g., `make run OPT=opt_2`)
-run:
+run: timing_$(OPT)
 	@echo "Running: ./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)"
 	./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)
 
-run_output:
+run_output: timing_$(OPT)
 	@echo "Running: ./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH)"
 	./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH)
 
-run_opcount:
+run_opcount: opcount_$(OPT)
 	@echo "Running: ./opcount_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)"
 	./opcount_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)
 
