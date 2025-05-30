@@ -10,6 +10,7 @@
 // third-party library https://github.com/nothings/stb
 #include <stdbool.h>
 #include <sys/stat.h>
+#include <immintrin.h>
 
 #define INPUT_SIZE    64    // cropping size of the source texture
 #define OUTPUT_SIZE  128    // size of the synthesized output
@@ -20,6 +21,8 @@
 #define PIXEL_TO_IDX(x, y, size) (x * size + y)
 
 // 5×5 Gaussian kernel normalized by 1/256
+__m256d kernel_vec[5];
+
 static const double kernel[5][5] = {
     { 1.0/256,  4.0/256,  6.0/256,  4.0/256, 1.0/256 },
     { 4.0/256, 16.0/256, 24.0/256, 16.0/256, 4.0/256 },
@@ -27,6 +30,22 @@ static const double kernel[5][5] = {
     { 4.0/256, 16.0/256, 24.0/256, 16.0/256, 4.0/256 },
     { 1.0/256,  4.0/256,  6.0/256,  4.0/256, 1.0/256 }
 };
+
+// void initialize_kernel_vec() {
+//     kernel_vec[0] = _mm256_set_pd(4.0/256, 6.0/256, 4.0/256, 1.0/256);
+//     kernel_vec[1] = _mm256_set_pd(16.0/256, 24.0/256, 16.0/256, 4.0/256);
+//     kernel_vec[2] = _mm256_set_pd(24.0/256, 36.0/256, 24.0/256, 6.0/256);
+//     kernel_vec[3] = _mm256_set_pd(16.0/256, 24.0/256, 16.0/256, 4.0/256);
+//     kernel_vec[4] = _mm256_set_pd(4.0/256, 6.0/256, 4.0/256, 1.0/256);
+// }
+
+void initialize_kernel_vec() {
+    for (int i = 0; i < 5; i++) {
+        kernel_vec[i] = _mm256_set_pd(
+            kernel[i][3], kernel[i][2],
+            kernel[i][1], kernel[i][0]);
+    }
+}
 
 // relative offsets for the 5×5 lower‐neighborhood (as in Python code)
 const int neigh[][2] = {
@@ -82,15 +101,16 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
     // Build subsequent levels by blur→downsample
     int *current = pyr[0];
     int cw = size, ch = size;
-    int cw_real = cw;
 
     // actual computation
     for (int L = 1; L < levels; L++) {
         // 1) Blur with scalar replacement across channels
-        int offset = cw_real * cw_real; // size of 1 channel in current level
+        int offset = cw * cw; // size of 1 channel in current level
         int offset2 = offset * 2; // size of 2 channels in current level
+
+        // Upper and lower edges are handled separately
         for (int i = 0; i < ch; i++) {
-            for (int j = 0; j < cw; j++) {
+            for (int j = 0; j < 2; j++) {
                 // unroll by CHANNELS then do scalar replacement:
                 double sum0 = 0.0, sum1 = 0.0, sum2 = 0.0;
                 // 5×5 convolution
@@ -98,7 +118,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                     for (int kj = 0; kj < 5; kj++) {
                         int ii = (i + ki - 2 + ch) % ch;
                         int jj = (j + kj - 2 + cw) % cw;
-                        int base = PIXEL_TO_IDX(ii, jj, cw_real);
+                        int base = PIXEL_TO_IDX(ii, jj, cw);
                         double kval = kernel[ki][kj];
                         double p0 = current[base];
                         double p1 = current[offset + base];
@@ -108,29 +128,310 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                         sum2 += kval * p2;
                     }
                 }
-                int out_base = PIXEL_TO_IDX(i, j, cw_real);
+                int out_base = PIXEL_TO_IDX(i, j, cw);
+                blur[out_base] = sum0;
+                blur[offset + out_base] = sum1;
+                blur[offset2 + out_base] = sum2;
+            }
+            for (int j = cw - 2; j < cw; j++) {
+                // unroll by CHANNELS then do scalar replacement:
+                double sum0 = 0.0, sum1 = 0.0, sum2 = 0.0;
+                // 5×5 convolution
+                for (int ki = 0; ki < 5; ki++) {
+                    for (int kj = 0; kj < 5; kj++) {
+                        int ii = (i + ki - 2 + ch) % ch;
+                        int jj = (j + kj - 2 + cw) % cw;
+                        int base = PIXEL_TO_IDX(ii, jj, cw);
+                        double kval = kernel[ki][kj];
+                        double p0 = current[base];
+                        double p1 = current[offset + base];
+                        double p2 = current[offset2 + base];
+                        sum0 += kval * p0;
+                        sum1 += kval * p1;
+                        sum2 += kval * p2;
+                    }
+                }
+                int out_base = PIXEL_TO_IDX(i, j, cw);
                 blur[out_base] = sum0;
                 blur[offset + out_base] = sum1;
                 blur[offset2 + out_base] = sum2;
             }
         }
 
+        // Left and right edges are handled separately
+        for (int j = 0; j < cw; j++) {
+            for (int i = 0; i < 2; i++) {
+                // unroll by CHANNELS then do scalar replacement:
+                double sum0 = 0.0, sum1 = 0.0, sum2 = 0.0;
+                // 5×5 convolution
+                for (int ki = 0; ki < 5; ki++) {
+                    for (int kj = 0; kj < 5; kj++) {
+                        int ii = (i + ki - 2 + ch) % ch;
+                        int jj = (j + kj - 2 + cw) % cw;
+                        int base = PIXEL_TO_IDX(ii, jj, cw);
+                        double kval = kernel[ki][kj];
+                        double p0 = current[base];
+                        double p1 = current[offset + base];
+                        double p2 = current[offset2 + base];
+                        sum0 += kval * p0;
+                        sum1 += kval * p1;
+                        sum2 += kval * p2;
+                    }
+                }
+                int out_base = PIXEL_TO_IDX(i, j, cw);
+                blur[out_base] = sum0;
+                blur[offset + out_base] = sum1;
+                blur[offset2 + out_base] = sum2;
+            }
+            for (int i = ch - 2; i < ch; i++) {
+                // unroll by CHANNELS then do scalar replacement:
+                double sum0 = 0.0, sum1 = 0.0, sum2 = 0.0;
+                // 5×5 convolution
+                for (int ki = 0; ki < 5; ki++) {
+                    for (int kj = 0; kj < 5; kj++) {
+                        int ii = (i + ki - 2 + ch) % ch;
+                        int jj = (j + kj - 2 + cw) % cw;
+                        int base = PIXEL_TO_IDX(ii, jj, cw);
+                        double kval = kernel[ki][kj];
+                        double p0 = current[base];
+                        double p1 = current[offset + base];
+                        double p2 = current[offset2 + base];
+                        sum0 += kval * p0;
+                        sum1 += kval * p1;
+                        sum2 += kval * p2;
+                    }
+                }
+                int out_base = PIXEL_TO_IDX(i, j, cw);
+                blur[out_base] = sum0;
+                blur[offset + out_base] = sum1;
+                blur[offset2 + out_base] = sum2;
+            }
+        }
+
+        // ---------------------------------------------------------------
+        // Vectorized 5×5 convolution for the inner pixels
+        // Experiment version with vectorization
+        /*
+        for (int i = 2; i < ch-2; i++) {
+            for (int j = 2; j < cw-2; j++) {
+                __m256d sum0_vec = _mm256_setzero_pd();
+                __m256d sum1_vec = _mm256_setzero_pd();
+                __m256d sum2_vec = _mm256_setzero_pd();
+                int base = PIXEL_TO_IDX(i-2, j-2, cw);
+                for (int ki = 0; ki < 5; ki++) {
+                    // __m256d p0_vec = _mm256_load_pd(&current[base]);
+                    // __m256d p1_vec = _mm256_load_pd(&current[offset + base]);
+                    // __m256d p2_vec = _mm256_load_pd(&current[offset2 + base]);
+                    // __m256d p0_vec = _mm256_cvtepi16_epi32(
+                    //     _mm_load_si128((__m128i*)&current[base]));
+                    // __m256d p1_vec = _mm256_cvtepi16_epi32(
+                    //     _mm_load_si128((__m128i*)&current[offset + base]));
+                    // __m256d p2_vec = _mm256_cvtepi16_epi32(
+                    //     _mm_load_si128((__m128i*)&current[offset2 + base]));
+                    __m256d p0_vec = _mm256_set_pd(
+                        current[base + 3], current[base + 2],
+                        current[base + 1], current[base]);
+                    __m256d p1_vec = _mm256_set_pd(
+                        current[offset + base + 3], current[offset + base + 2],
+                        current[offset + base + 1], current[offset + base]);
+                    __m256d p2_vec = _mm256_set_pd(
+                        current[offset2 + base + 3], current[offset2 + base + 2],
+                        current[offset2 + base + 1], current[offset2 + base]);
+                    sum0_vec = _mm256_fmadd_pd(kernel_vec[ki], p0_vec, sum0_vec);
+                    sum1_vec = _mm256_fmadd_pd(kernel_vec[ki], p1_vec, sum1_vec);
+                    sum2_vec = _mm256_fmadd_pd(kernel_vec[ki], p2_vec, sum2_vec);
+                    base += cw; // move to next row (ki ++)
+                }
+                // Sum up the results from the sum_vectors
+                // __m256d hadd = _mm256_hadd_pd(sum0_vec, sum0_vec);
+                // __m128d low = _mm256_castpd256_pd128(hadd);
+                // __m128d high = _mm256_extractf128_pd(hadd, 1);
+                // __m128d sum_final = _mm_add_pd(low, high);
+                // double sum0 = _mm_cvtsd_f64(sum_final);
+                // hadd = _mm256_hadd_pd(sum1_vec, sum1_vec);
+                // low = _mm256_castpd256_pd128(hadd);
+                // high = _mm256_extractf128_pd(hadd, 1);
+                // sum_final = _mm_add_pd(low, high);
+                // double sum1 = _mm_cvtsd_f64(sum_final);
+                // hadd = _mm256_hadd_pd(sum2_vec, sum2_vec);
+                // low = _mm256_castpd256_pd128(hadd);
+                // high = _mm256_extractf128_pd(hadd, 1);
+                // sum_final = _mm_add_pd(low, high);
+                // double sum2 = _mm_cvtsd_f64(sum_final);
+                double sum[4];
+                _mm256_store_pd(sum, sum0_vec);
+                double sum0 = sum[0] + sum[1] + sum[2] + sum[3];
+                _mm256_store_pd(sum, sum1_vec);
+                double sum1 = sum[0] + sum[1] + sum[2] + sum[3];
+                _mm256_store_pd(sum, sum2_vec);
+                double sum2 = sum[0] + sum[1] + sum[2] + sum[3];
+                
+                // double sum0 = 0.0, sum1 = 0.0, sum2 = 0.0;
+                // for (int ki = 0; ki < 5; ki++) {
+                //     for (int kj = 0; kj < 4; kj++) {
+                //         int ii = i + ki - 2;
+                //         int jj = j + kj - 2;
+                //         int base = PIXEL_TO_IDX(ii, jj, cw);
+                //         double kval = kernel[ki][kj];
+                //         double p0 = current[base];
+                //         double p1 = current[offset + base];
+                //         double p2 = current[offset2 + base];
+                //         sum0 += kval * p0;
+                //         sum1 += kval * p1;
+                //         sum2 += kval * p2;
+                //     }
+                // }
+
+                // Separately handle the last column
+                int kj = 4;
+                int ii = i - 2;
+                int jj = j + kj - 2;
+                for (int ki = 0; ki < 5; ki++) {
+                    int base = PIXEL_TO_IDX(ii, jj, cw);
+                    double kval = kernel[ki][kj];
+                    double p0 = current[base];
+                    double p1 = current[offset + base];
+                    double p2 = current[offset2 + base];
+                    sum0 += kval * p0;
+                    sum1 += kval * p1;
+                    sum2 += kval * p2;
+                    ii += 1;
+                }
+
+                int out_base = PIXEL_TO_IDX(i, j, cw);
+                blur[out_base] = sum0;
+                blur[offset + out_base] = sum1;
+                blur[offset2 + out_base] = sum2;
+            }
+        }
+        */
+
+        // ---------------------------------------------------------------
+        // Correct version with vectorization
+
+        for (int i = 2; i < ch-2; i++) {
+            for (int j = 2; j < cw-2; j++) {
+                __m256d sum0_vec = _mm256_setzero_pd();
+                __m256d sum1_vec = _mm256_setzero_pd();
+                __m256d sum2_vec = _mm256_setzero_pd();
+                int ii = i - 2;
+                int jj = j - 2;
+                for (int ki = 0; ki < 5; ki++) {
+                    // I tried to put this outside the loop, but the result was somehow incorrect.
+                    int base = PIXEL_TO_IDX(ii, jj, cw); 
+                    // __m256d p0_vec = _mm256_set_pd(
+                    //     current[base + 3], current[base + 2],
+                    //     current[base + 1], current[base]);
+                    // __m256d p1_vec = _mm256_set_pd(
+                    //     current[offset + base + 3], current[offset + base + 2],
+                    //     current[offset + base + 1], current[offset + base]);
+                    // __m256d p2_vec = _mm256_set_pd(
+                    //     current[offset2 + base + 3], current[offset2 + base + 2],
+                    //     current[offset2 + base + 1], current[offset2 + base]);
+                    __m256d p0_vec = _mm256_cvtepi32_pd(
+                        _mm_load_si128((__m128i*)&current[base]));
+                    __m256d p1_vec = _mm256_cvtepi32_pd(
+                        _mm_load_si128((__m128i*)&current[offset + base]));
+                    __m256d p2_vec = _mm256_cvtepi32_pd(
+                        _mm_load_si128((__m128i*)&current[offset2 + base]));
+                    sum0_vec = _mm256_fmadd_pd(kernel_vec[ki], p0_vec, sum0_vec);
+                    sum1_vec = _mm256_fmadd_pd(kernel_vec[ki], p1_vec, sum1_vec);
+                    sum2_vec = _mm256_fmadd_pd(kernel_vec[ki], p2_vec, sum2_vec);
+                    ii += 1; // move to next row (ki ++)
+                }
+                // double sum[4];
+                // _mm256_store_pd(sum, sum0_vec);
+                // double sum0 = sum[0] + sum[1] + sum[2] + sum[3];
+                // _mm256_store_pd(sum, sum1_vec);
+                // double sum1 = sum[0] + sum[1] + sum[2] + sum[3];
+                // _mm256_store_pd(sum, sum2_vec);
+                // double sum2 = sum[0] + sum[1] + sum[2] + sum[3];
+
+                __m256d hadd = _mm256_hadd_pd(sum0_vec, sum0_vec);
+                __m128d low = _mm256_castpd256_pd128(hadd);
+                __m128d high = _mm256_extractf128_pd(hadd, 1);
+                __m128d sum_final = _mm_add_pd(low, high);
+                double sum0 = _mm_cvtsd_f64(sum_final);
+                hadd = _mm256_hadd_pd(sum1_vec, sum1_vec);
+                low = _mm256_castpd256_pd128(hadd);
+                high = _mm256_extractf128_pd(hadd, 1);
+                sum_final = _mm_add_pd(low, high);
+                double sum1 = _mm_cvtsd_f64(sum_final);
+                hadd = _mm256_hadd_pd(sum2_vec, sum2_vec);
+                low = _mm256_castpd256_pd128(hadd);
+                high = _mm256_extractf128_pd(hadd, 1);
+                sum_final = _mm_add_pd(low, high);
+                double sum2 = _mm_cvtsd_f64(sum_final);
+
+                // Separately handle the last column of the convolution
+                int kj = 4;
+                ii = i - 2;
+                jj = j + kj - 2;
+                for (int ki = 0; ki < 5; ki++) {
+                    int base = PIXEL_TO_IDX(ii, jj, cw);
+                    double kval = kernel[ki][kj];
+                    double p0 = current[base];
+                    double p1 = current[offset + base];
+                    double p2 = current[offset2 + base];
+                    sum0 += kval * p0;
+                    sum1 += kval * p1;
+                    sum2 += kval * p2;
+                    ii += 1;
+                }
+
+                int out_base = PIXEL_TO_IDX(i, j, cw);
+                blur[out_base] = sum0;
+                blur[offset + out_base] = sum1;
+                blur[offset2 + out_base] = sum2;
+            }
+        }
+        
+        // ---------------------------------------------------------------
+        // Original version without vectorization
+
+        // for (int i = 2; i < ch-2; i++) { // 2 ~ ch-2
+        //     for (int j = 2; j < cw-2; j++) {
+        //         // unroll by CHANNELS then do scalar replacement:
+        //         double sum0 = 0.0, sum1 = 0.0, sum2 = 0.0;
+        //         // 5×5 convolution
+        //         for (int ki = 0; ki < 5; ki++) {
+        //             for (int kj = 0; kj < 5; kj++) {
+        //                 int ii = i + ki - 2; // -2
+        //                 int jj = j + kj - 2;
+        //                 int base = PIXEL_TO_IDX(ii, jj, cw);
+        //                 double kval = kernel[ki][kj];
+        //                 double p0 = current[base];
+        //                 double p1 = current[offset + base];
+        //                 double p2 = current[offset2 + base];
+        //                 sum0 += kval * p0;
+        //                 sum1 += kval * p1;
+        //                 sum2 += kval * p2;
+        //             }
+        //         }
+        //         int out_base = PIXEL_TO_IDX(i, j, cw); // no +2
+        //         blur[out_base] = sum0;
+        //         blur[offset + out_base] = sum1;
+        //         blur[offset2 + out_base] = sum2;
+        //     }
+        // }
+
+        // ---------------------------------------------------------------
+
         // 2) Downsample with scalar replacement
         int nw = cw / 2, nh = ch / 2;
-        int nw_real = nw;
         widths[L] = nw;
         heights[L] = nh;
         int *down = pyr[L];
-        int offset_dst = nw_real * nw_real;
+        int offset_dst = nw * nw;
         int offset_dst2 = offset_dst * 2;
         for (int i = 0; i < nh; i++) {
             for (int j = 0; j < nw; j++) {
                 // unroll by CHANNELS then do scalar replacement:
-                int src_base = PIXEL_TO_IDX(2*i, 2*j, cw_real);
+                int src_base = PIXEL_TO_IDX(2*i, 2*j, cw);
                 double b0 = blur[src_base];
                 double b1 = blur[offset + src_base];
                 double b2 = blur[offset2 + src_base];
-                int dst_base = PIXEL_TO_IDX(i, j, nw_real);
+                int dst_base = PIXEL_TO_IDX(i, j, nw);
                 down[dst_base] = (int)b0;
                 down[offset_dst + dst_base] = (int)b1;
                 down[offset_dst2 + dst_base] = (int)b2;
@@ -140,7 +441,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
         //move to next level
         current = down;
         cw = nw; ch = nh;
-        cw_real = nw_real;
     }
 }
 
@@ -261,6 +561,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
     // precompute offsets for upper neighborhood
     precompute_offsets();
+    initialize_kernel_vec();
     
     // 1) init white noise of size outputSize
     int *Is = alloc_int_buf(outputSize, outputSize, CHANNELS);
