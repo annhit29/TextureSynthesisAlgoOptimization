@@ -70,6 +70,10 @@ opcount_opt_1:
 opcount_opt_2:
 	$(CC) $(CFLAGS) -DOPT_2 -DOPCOUNT -o $@ $(SRC) -lm
 
+opcount_opt_3:
+	$(CC) $(CFLAGS) -DOPT_3 -DOPCOUNT -o $@ $(SRC) -lm
+
+
 # Run a compiled binary (e.g., `make run OPT=opt_2`)
 run: timing_$(OPT)
 	@echo "Running: ./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)"
