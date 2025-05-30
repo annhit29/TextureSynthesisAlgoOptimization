@@ -177,50 +177,6 @@ static int build_neighborhood(
     return count;
 }
 
-// Find the best‐matching pixel in Ga (original pyramid) for
-// neighborhood at (xs,ys) in synthesized pyramid Gs at level L.
-static void find_best_match(
-    int *Na, int *wa, int *ha,
-    int **Gs, int *ws, int *hs,
-    int levels, int L, int xs, int ys,
-    int *out_x, int *out_y
-) {
-    // build target neighborhood Ns
-    int Ns[63]; //future opt: replace `21*3` with `63`
-    int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
-
-    double bestC = 1e300;
-    int bx = 0, by = 0;
-    int H = ha[L], W = wa[L];
-    int triple_i=0;
-    // actual computation
-    for (int x = 0; x < H; x++) {
-        for (int y = 0; y < W; y++) {
-            // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
-            
-            // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
-            // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
-            int *pNa = &Na[(x*H+y)*63];
-            double C = 0.0;
-            for (int i = 0; i < nNs; i++) {
-                triple_i = i*3;
-                // unroll by CHANNELS then do scalar replacement:
-                double d0 = pNa[triple_i] - Ns[triple_i];
-                double d1 = pNa[triple_i + 1] - Ns[triple_i+ 1];
-                double d2 = pNa[triple_i + 2] - Ns[triple_i + 2];
-                C += d0*d0 + d1*d1 + d2*d2;
-            }
-            
-            if (C < bestC) {
-                bestC = C;
-                bx = x; by = y;
-            }
-        }
-    }
-    *out_x = bx;
-    *out_y = by;
-}
-
 // The main texture‐synthesis routine.
 // Ia: input texture (size×size), levels; OUTPUT_SIZE is used for the white‐noise init.
 static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
@@ -313,19 +269,52 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         // Inline precompute_Na_neighborhood() in texture_synthesis(), and replce `W` with `wa[L]` 
         //in opt2 or 3: def precompute_Na_neighborhood: also removed unnecessary parameters `xs` and `ys`, and removed assignment to `Na` of `build_neighborhood` return value
         int H = ha[L];
+        int Wa=wa[L];
         for (int x = 0; x < H; x++) {
-            for (int y = 0; y < wa[L]; y++) {
+            for (int y = 0; y < Wa; y++) {
                 build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*63]);
             }
         }
 
-        for (int x = 0; x < hs[L]; x++) {
-            for (int y = 0; y < ws[L]; y++) {
-                int bx, by;
-                find_best_match(Na, wa, ha, Gs, ws, hs, levels, L, x, y, &bx, &by);
+        for (int xs = 0; xs < hs[L]; xs++) {
+            for (int ys = 0; ys < ws[L]; ys++) {
+                // Inline find_best_match:
+                /* Find the best‐matching pixel in Ga (original pyramid) for
+                neighborhood at (xs,ys) in synthesized pyramid Gs at level L. */
+                // build target neighborhood Ns
+                int Ns[63]; //future opt: replace `21*3` with `63`
+                int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
+                
+                double bestC=1e300; 
+                int bx=0,by=0;
+
+                // actual computation
+                for (int x = 0; x < H; x++) {
+                    for (int y = 0; y < Wa; y++) {
+                    // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
+                    
+                    // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
+                    // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
+                    int *pNa = &Na[(x*H+y)*63];
+                        double C = 0.0;
+                        for (int i = 0; i < nNs; i++) {
+                            // unroll by CHANNELS then do scalar replacement:
+                            double d0 = pNa[i*3]     - Ns[i*3];
+                            double d1 = pNa[i*3 + 1] - Ns[i*3 + 1];
+                            double d2 = pNa[i*3 + 2] - Ns[i*3 + 2];
+                            C += d0*d0 + d1*d1 + d2*d2;
+                        }
+                
+                        if (C < bestC) {
+                            bestC = C;
+                            bx = x; by = y;
+                        }
+                    }
+                }
+
                 
                 // Unroll by CHANNELS then do scalar replacement:
-                int dst_base = PIXEL_TO_IDX(x, y, ws[L], 0);
+                int dst_base = PIXEL_TO_IDX(xs, ys, ws[L], 0);
                 int src_base = PIXEL_TO_IDX(bx, by, wa[L], 0);
                 int r0 = Ga[L][src_base];
                 int r1 = Ga[L][src_base + 1];
