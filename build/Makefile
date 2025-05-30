@@ -58,6 +58,9 @@ opt_8:
 opt_9:
 	$(CC) $(CFLAGS) -DOPT_9 -o timing_opt_9 $(SRC) -lm
 
+opcount_baseline:
+	$(CC) $(CFLAGS) -DOPCOUNT -o $@ $(SRC) -lm
+
 # Run a compiled binary (e.g., `make run OPT=opt_2`)
 run:
 	@echo "Running: ./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)"
@@ -67,8 +70,12 @@ run_output:
 	@echo "Running: ./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH)"
 	./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH)
 
+run_opcount:
+	@echo "Running: ./opcount_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)"
+	./opcount_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)
+
 # Clean all binaries
 clean:
-	rm -f timing_baseline timing_opt_*
+	rm -f timing_baseline timing_opt_* opcount_*
 
 .PHONY: all clean run $(OPTS)
