@@ -83,6 +83,9 @@ opcount_opt_3: $(SRC) ../opt_3/synth.c
 opcount_opt_4: $(SRC) ../opt_4/synth.c
 	$(CC) $(CFLAGS) -DOPT_4 -DOPCOUNT -o $@ $(SRC) -lm
 
+opcount_opt_5: $(SRC) ../opt_4/synth.c
+	$(CC) $(CFLAGS) -DOPT_5 -DOPCOUNT -o $@ $(SRC) -lm
+
 
 # Run a compiled binary (e.g., `make run OPT=opt_2`)
 run: timing_$(OPT)
