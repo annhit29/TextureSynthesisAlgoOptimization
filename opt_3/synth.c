@@ -16,6 +16,10 @@
 #define LEVELS         5    // number of pyramid levels
 #define CHANNELS       3    // number of channels in the image
 
+#ifdef OPCOUNT
+    unsigned long op_count; 
+#endif
+
 // 5×5 Gaussian kernel normalized by 1/256
 static const double kernel[5][5] = {
     { 1.0/256,  4.0/256,  6.0/256,  4.0/256, 1.0/256 },
@@ -37,6 +41,9 @@ int up_neigh[9][2];
 int up_n = 9;
 
 int pixel_to_idx(int x, int y, int size, int c) {
+    #ifdef OPCOUNT
+        op_count += 4; 
+    #endif 
     return (x * size + y) * CHANNELS + c;
 }
 
@@ -60,6 +67,9 @@ void precompute_offsets() {
             up_neigh[up_n_cnt][0] = i;
             up_neigh[up_n_cnt][1] = j;
             up_n_cnt++;
+            #ifdef OPCOUNT
+                op_count += 1; 
+            #endif 
         }
     }
 }
@@ -99,6 +109,9 @@ static void gaussian_pyramid(int *image, int size, int channels, int levels, int
                         sum0 += kval * p0;
                         sum1 += kval * p1;
                         sum2 += kval * p2;
+                        #ifdef OPCOUNT
+                            op_count += 4 + 4 + (3 * 2); 
+                        #endif 
                     }
                 }
                 int out_base = pixel_to_idx(i, j, cw, 0);
@@ -109,6 +122,9 @@ static void gaussian_pyramid(int *image, int size, int channels, int levels, int
         }
         // 2) Downsample with scalar replacement
         int nw = cw / 2, nh = ch / 2;
+        #ifdef OPCOUNT
+            op_count += 2; 
+        #endif 
         widths[L] = nw;
         heights[L] = nh;
         int *down = pyr[L];
@@ -150,6 +166,9 @@ static int build_neighborhood(
         pixels[count*3+0] = G[L][base+0];
         pixels[count*3+1] = G[L][base+1];
         pixels[count*3+2] = G[L][base+2];
+        #ifdef OPCOUNT
+            op_count += (2*3) + (3*3); 
+        #endif
         
         count++;
     }
@@ -164,6 +183,9 @@ static int build_neighborhood(
             pixels[count*3+0] = G[L+1][base+0];
             pixels[count*3+1] = G[L+1][base+1];
             pixels[count*3+2] = G[L+1][base+2];
+            #ifdef OPCOUNT
+                op_count += (2*4) + (3*4); 
+            #endif
 
             count++;
         }
@@ -183,6 +205,9 @@ static double match_neighborhood(const int *Na, const int *Ns, int n
         double d1 = Na[i*3+1] - Ns[i*3+1];
         double d2 = Na[i*3+2] - Ns[i*3+2];
         C += d0*d0 + d1*d1 + d2*d2;
+        #ifdef OPCOUNT
+            op_count += 3 + 6; // without index calc
+        #endif
     }
     return C;
 }
@@ -206,6 +231,9 @@ static void find_best_match(
     for (int x = 0; x < H; x++) {
         for (int y = 0; y < W; y++) {
             double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
+            #ifdef OPCOUNT
+                op_count += 1; // comparison
+            #endif
             if (C < bestC) {
                 bestC = C;
                 bx = x; by = y;
@@ -221,6 +249,9 @@ static void precompute_Na_neighborhood(int **Ga, int *Na, int *wa, int *ha, int 
     int H = ha[L], W = wa[L];
     for (int x = 0; x < H; x++) {
         for (int y = 0; y < W; y++) {
+            #ifdef OPCOUNT
+                op_count += 4; 
+            #endif
             build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*21*3]);
         }
     }
@@ -244,6 +275,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, i
     }*/
     int *Na = alloc_int_buf(size, size, 21*channels);
     for (int i = 0; i < levels; i++) {
+        #ifdef OPCOUNT
+            op_count += 2+2; 
+        #endif
         Ga[i] = alloc_int_buf(i==0? size : size >> i, i==0? size : size >> i, channels);
         Gs[i] = alloc_int_buf(outputSize >> i, outputSize >> i, channels);
     }
@@ -323,6 +357,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, i
                 Gs[L][dst_base + 0] = r0;
                 Gs[L][dst_base + 1] = r1;
                 Gs[L][dst_base + 2] = r2;
+                #ifdef OPCOUNT
+                    op_count += 6; // comparison
+                #endif
             }
         }
     }

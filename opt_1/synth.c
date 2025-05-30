@@ -16,6 +16,10 @@
 #define LEVELS         5    // number of pyramid levels
 #define CHANNELS       3    // number of channels in the image
 
+#ifdef OPCOUNT
+    unsigned long op_count; 
+#endif
+
 // 5×5 Gaussian kernel normalized by 1/256
 static const double kernel[5][5] = {
     { 1.0/256,  4.0/256,  6.0/256,  4.0/256, 1.0/256 },
@@ -37,6 +41,9 @@ int up_neigh[9][2];
 int up_n = 9;
 
 int pixel_to_idx(int x, int y, int size, int c) {
+    #ifdef OPCOUNT
+        op_count += 4; 
+    #endif 
     return (x * size + y) * CHANNELS + c;
 }
 
@@ -61,6 +68,9 @@ void precompute_offsets() {
             up_neigh[up_n_cnt][0] = i;
             up_neigh[up_n_cnt][1] = j;
             up_n_cnt++;
+            #ifdef OPCOUNT
+                op_count += 1; 
+            #endif 
         }
     }
 }
@@ -92,6 +102,9 @@ static void gaussian_pyramid(int *image, int size, int channels, int levels, int
                             int ii = (i + ki - 2 + ch) % ch;
                             int jj = (j + kj - 2 + cw) % cw;
                             sum += kernel[ki][kj] * current[pixel_to_idx(ii, jj, cw, c)];
+                            #ifdef OPCOUNT
+                                op_count += 4 + 4 + 2; 
+                            #endif 
                         }
                     }
                     blur[pixel_to_idx(i, j, cw, c)] = sum;
@@ -100,6 +113,9 @@ static void gaussian_pyramid(int *image, int size, int channels, int levels, int
         }
         // 2) Downsample by 2 into pyr[L]
         int nw = cw/2, nh = ch/2;
+        #ifdef OPCOUNT
+            op_count += 2; 
+        #endif 
         widths[L]  = nw;
         heights[L] = nh;
         int *down = pyr[L];
@@ -135,6 +151,9 @@ static int build_neighborhood(
             int xi = (x + neigh[k][0] + h) % h;
             int yj = (y + neigh[k][1] + w) % w;
             pixels[count*channels+c] = G[L][pixel_to_idx(xi, yj, w, c)];
+            #ifdef OPCOUNT
+                op_count += 3 + 3 + 2; 
+            #endif
         }
         count++;
     }
@@ -146,6 +165,9 @@ static int build_neighborhood(
                 int xi = ((x/2) + up_neigh[k][0] + h2) % h2;
                 int yj = ((y/2) + up_neigh[k][1] + w2) % w2;
                 pixels[count*channels+c] = G[L+1][pixel_to_idx(xi, yj, w2, c)];
+                #ifdef OPCOUNT
+                    op_count += 4 + 4 + 2; 
+                #endif
             }
             count++;
         }
@@ -161,6 +183,9 @@ static double match_neighborhood(const int *Na, const int *Ns, int n, int channe
         for (int c = 0; c < channels; c++) {
             double d = Na[i*channels+c] - Ns[i*channels+c];
             C += d*d;
+            #ifdef OPCOUNT
+                op_count += 1 + 2; // without index calc
+            #endif
         }
     }
     return C;
@@ -186,6 +211,9 @@ static void find_best_match(
         for (int y = 0; y < W; y++) {
             // &Na[x][y][0][0]
             double C = match_neighborhood(&Na[(x*H+y)*21*channels], &Ns[0][0], nNs, channels);
+            #ifdef OPCOUNT
+                op_count += 1; // comparison
+            #endif
             if (C < bestC) {
                 bestC = C;
                 bx = x; by = y;
@@ -203,6 +231,9 @@ static void precompute_Na_neighborhood(
     int H = ha[L], W = wa[L];
     for (int x = 0; x < H; x++) {
         for (int y = 0; y < W; y++) {
+            #ifdef OPCOUNT
+                op_count += 4; 
+            #endif
             int nNa = build_neighborhood(Ga, wa, ha, channels, levels, L, x, y, &Na[(x*H+y)*21*channels]);
         }
     }
@@ -218,6 +249,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, i
     // Na[size >> levels][size >> levels][21][channels];
     int *Na = alloc_int_buf(size, size, 21*channels);
     for (int i = 0; i < levels; i++) {
+        #ifdef OPCOUNT
+            op_count += 2+2; 
+        #endif
         Ga[i] = alloc_int_buf(i==0? size : size >> i, i==0? size : size >> i, channels);
         Gs[i] = alloc_int_buf(outputSize >> i, outputSize >> i, channels);
     }

@@ -344,7 +344,11 @@ void vary_output_size(int *Ia, char *file_name_measurements) {
 // argv[3]: measurements_filename (without `.csv`-suffix)
 int main(int argc, char **argv) {
     // Check arguments
+    #ifdef OPCOUNT
+    if (argc != 4) {
+    #else
     if (argc != 3 && argc != 4) {
+    #endif
         fprintf(stderr, "Usage: %s input.jpg output.jpg\n", argv[0]);
         return 1;
     }
@@ -375,16 +379,46 @@ int main(int argc, char **argv) {
         }
     }
     stbi_image_free(img);
-    
 
     size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
+
+    #ifdef OPCOUNT
+    // Prepare Op Count CSV file
+    FILE *file; 
+    char *filepath = malloc(strlen(argv[3]) + 13); 
+    strcpy(filepath, argv[3]); 
+    strcat(filepath, "_opCount.csv");
+    file = fopen(filepath, "w+");
+    printf("Print Op Counts to %s\n", filepath); 
+    free(filepath); 
+    
+    // print CSV header line
+    fprintf(file, "Output Size");
+    for (int i = 0; i < output_sizes_len; i++) {
+        fprintf(file, ", %d", output_sizes[i]);
+    }
+    fprintf(file, "\n");
+    fprintf(file, "Op Count"); 
+    #endif
+    
+
+    // Output Synthesized Textures
     for(size_t o = 0; o < output_sizes_len; o++) {
         int output_size = output_sizes[o];
+
+        #ifdef OPCOUNT
+        // Reset op count
+        printf("COUNT OPS FOR OUTPUT SIZE %d\n", output_size); 
+        op_count = 0; 
+        #endif
+
+
 #ifdef OPT_5_PLUS
         int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, LEVELS);
 #else
         int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, CHANNELS, LEVELS);
 #endif
+
         // Convert to unsigned char and write jpg
         unsigned char *out8 = malloc(output_size*output_size*CHANNELS);
         for (int i = 0; i < output_size*output_size*CHANNELS; i++) 
@@ -399,16 +433,24 @@ int main(int argc, char **argv) {
         }
         printf("Wrote synthesized texture to %s\n", outpath);
 
+        #ifdef OPCOUNT
+        // Write op count to opcount csv file
+        fprintf(file, ", %lu", op_count);
+        #endif
+
+
         free(outpath);
         free(out); 
         free(out8);
 
     }
 
+    #ifndef OPCOUNT
     // Measure time
     if (argv[3]) {
         vary_output_size(Ia, argv[3]);
     }
+    #endif
 
 
     free(Ia);
