@@ -26,7 +26,7 @@ OUTPUT_PATH = ../${OPT}/outputs/${OUTPUT_IMG}
 RESULT_PATH = ../${OPT}/measurements/${RESULT_NAME}
 
 # Default target: build all versions
-all: $(addprefix timing_, $(OPTS))
+all: $(addprefix timing_, $(OPTS)) $(addprefix opcount_, $(OPTS))
 
 # Individual compilation targets
 timing_baseline: $(SRC) ../baseline/synth.c
@@ -86,6 +86,17 @@ opcount_opt_4: $(SRC) ../opt_4/synth.c
 opcount_opt_5: $(SRC) ../opt_4/synth.c
 	$(CC) $(CFLAGS) -DOPT_5 -DOPCOUNT -o $@ $(SRC) -lm
 
+opcount_opt_6a: 
+	echo TODO: $@
+
+opcount_opt_7: 
+	echo TODO: $@
+
+opcount_opt_8: 
+	echo TODO: $@
+
+opcount_opt_9: 
+	echo TODO: $@
 
 # Run a compiled binary (e.g., `make run OPT=opt_2`)
 run: timing_$(OPT)
