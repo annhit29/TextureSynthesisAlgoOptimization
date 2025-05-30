@@ -357,6 +357,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, i
                 Gs[L][dst_base + 0] = r0;
                 Gs[L][dst_base + 1] = r1;
                 Gs[L][dst_base + 2] = r2;
+                #ifdef OPCOUNT
+                    op_count += 6; // comparison
+                #endif
             }
         }
     }
