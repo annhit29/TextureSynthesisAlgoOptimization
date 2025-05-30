@@ -231,7 +231,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                     sum2_vec = _mm256_fmadd_pd(kernel_vec[ki], p2_vec, sum2_vec);
                     ii += 1; // move to next row (ki ++)
                 }
-
+                // Horizontal sum of the 4 elements in each vector
                 __m256d hadd = _mm256_hadd_pd(sum0_vec, sum0_vec);
                 __m128d low = _mm256_castpd256_pd128(hadd);
                 __m128d high = _mm256_extractf128_pd(hadd, 1);
@@ -469,17 +469,174 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 // actual computation
                 for (int x = 0; x < H; x++) {
                     for (int y = 0; y < Wa; y++) {
-                    // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
-                    
-                    // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
-                    // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
-                    int *pNa = &Na[(x*H+y)*63];
-                        double C = 0.0;
-                        for (int i = 0; i < nNs; i++) {
-                            // unroll by CHANNELS then do scalar replacement:
-                            double d0 = pNa[i]      - Ns[i];
-                            double d1 = pNa[21 + i] - Ns[21 + i];
-                            double d2 = pNa[42 + i] - Ns[42 + i];
+                        // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
+                        
+                        // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
+                        // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
+                        int *pNa = &Na[(x*H+y)*63];
+                        // double C = 0.0;
+                        // for (int i = 0; i < nNs; i++) {
+                        //     // unroll by CHANNELS then do scalar replacement:
+                        //     double d0 = pNa[i]      - Ns[i];
+                        //     double d1 = pNa[21 + i] - Ns[21 + i];
+                        //     double d2 = pNa[42 + i] - Ns[42 + i];
+                        //     C += d0*d0 + d1*d1 + d2*d2;
+                        // }
+
+                        // int C = 0;
+                        // for (int i = 0; i < nNs; i++) {
+                        //     // unroll by CHANNELS then do scalar replacement:
+                        //     int d0 = pNa[i]      - Ns[i];
+                        //     int d1 = pNa[21 + i] - Ns[21 + i];
+                        //     int d2 = pNa[42 + i] - Ns[42 + i];
+                        //     C += d0*d0 + d1*d1 + d2*d2;
+                        // }
+
+                        // -----------------------------------------------------
+                        // Vectorized sum of squared differences
+                        __m256d C_vec = _mm256_setzero_pd();
+                        int cnt = 0;
+                        for (int i = 0; i < nNs / 4; i += 4) {
+                            // __m256d pNa_vec = _mm256_set_pd(
+                            //     pNa[i+3], pNa[i+2], pNa[i+1], pNa[i]);
+                            // __m256d Ns_vec = _mm256_set_pd(
+                            //     Ns[i+3], Ns[i+2], Ns[i+1], Ns[i]);
+                            __m256d pNa_vec = _mm256_cvtepi32_pd(
+                                _mm_load_si128((__m128i*)&pNa[i]));
+                            __m256d Ns_vec = _mm256_cvtepi32_pd(
+                                _mm_load_si128((__m128i*)&Ns[i]));
+                            __m256d d0_vec = _mm256_sub_pd(pNa_vec, Ns_vec);
+
+                            // __m128i pNa_vec = _mm_load_si128((__m128i*)&pNa[i]);
+                            // __m128i Ns_vec = _mm_load_si128((__m128i*)&Ns[i]);
+                            // __m256d d0_vec = _mm256_cvtepi32_pd(
+                            //     _mm_sub_epi32(pNa_vec, Ns_vec));
+                            
+                            C_vec = _mm256_fmadd_pd(d0_vec, d0_vec, C_vec);
+
+                            // pNa_vec = _mm256_set_pd(
+                            //     pNa[21 + i + 3], pNa[21 + i + 2],
+                            //     pNa[21 + i + 1], pNa[21 + i]);
+                            // Ns_vec = _mm256_set_pd(
+                            //     Ns[21 + i + 3], Ns[21 + i + 2],
+                            //     Ns[21 + i + 1], Ns[21 + i]);
+                            pNa_vec = _mm256_cvtepi32_pd(
+                                _mm_load_si128((__m128i*)&pNa[21 + i]));
+                            Ns_vec = _mm256_cvtepi32_pd(
+                                _mm_load_si128((__m128i*)&Ns[21 + i]));
+                            __m256d d1_vec = _mm256_sub_pd(pNa_vec, Ns_vec);
+
+                            // pNa_vec = _mm_load_si128((__m128i*)&pNa[21 + i]);
+                            // Ns_vec = _mm_load_si128((__m128i*)&Ns[21 + i]);
+                            // __m256d d1_vec = _mm256_cvtepi32_pd(
+                            //     _mm_sub_epi32(pNa_vec, Ns_vec));
+                            
+                            C_vec = _mm256_fmadd_pd(d1_vec, d1_vec, C_vec);
+
+                            // pNa_vec = _mm256_set_pd(
+                            //     pNa[42 + i + 3], pNa[42 + i + 2],
+                            //     pNa[42 + i + 1], pNa[42 + i]);
+                            // Ns_vec = _mm256_set_pd( 
+                            //     Ns[42 + i + 3], Ns[42 + i + 2],
+                            //     Ns[42 + i + 1], Ns[42 + i]);
+                            pNa_vec = _mm256_cvtepi32_pd(
+                                _mm_load_si128((__m128i*)&pNa[42 + i]));
+                            Ns_vec = _mm256_cvtepi32_pd(
+                                _mm_load_si128((__m128i*)&Ns[42 + i]));
+                            __m256d d2_vec = _mm256_sub_pd(pNa_vec, Ns_vec);
+
+                            // pNa_vec = _mm_load_si128((__m128i*)&pNa[42 + i]);
+                            // Ns_vec = _mm_load_si128((__m128i*)&Ns[42 + i]);
+                            // __m256d d2_vec = _mm256_cvtepi32_pd(
+                            //     _mm_sub_epi32(pNa_vec, Ns_vec));
+                            
+                            C_vec = _mm256_fmadd_pd(d2_vec, d2_vec, C_vec);
+
+                            cnt += 4;
+                        }
+                        // Horizontal add to get the final C value
+                        __m256d hadd = _mm256_hadd_pd(C_vec, C_vec);
+                        __m128d low = _mm256_castpd256_pd128(hadd);
+                        __m128d high = _mm256_extractf128_pd(hadd, 1);
+                        __m128d sum_final = _mm_add_pd(low, high);
+                        double C = _mm_cvtsd_f64(sum_final);
+                        // ------------------------------------------------------
+                        /*
+                        __m256i C_vec = _mm256_setzero_si256();
+                        int cnt = 0;
+                        for (int i = 0; i < nNs-1; i += 8) {
+                            // __m256i pNa_vec = _mm256_loadu_si256((__m256i*)&pNa[i]);
+                            // __m256i Ns_vec = _mm256_loadu_si256((__m256i*)&Ns[i]);
+                            __m256i pNa_vec = _mm256_set_epi32(
+                                pNa[i+7], pNa[i+6], pNa[i+5], pNa[i+4],
+                                pNa[i+3], pNa[i+2], pNa[i+1], pNa[i]);
+                            __m256i Ns_vec = _mm256_set_epi32(
+                                Ns[i+7], Ns[i+6], Ns[i+5], Ns[i+4],
+                                Ns[i+3], Ns[i+2], Ns[i+1], Ns[i]);
+                            __m256i d0_vec = _mm256_sub_epi32(pNa_vec, Ns_vec);
+                            C_vec = _mm256_add_epi32(C_vec, _mm256_mullo_epi32(d0_vec, d0_vec));
+                            // pNa_vec = _mm256_loadu_si256((__m256i*)&pNa[21 + i]);
+                            // Ns_vec = _mm256_loadu_si256((__m256i*)&Ns[21 + i]);
+                            pNa_vec = _mm256_set_epi32(
+                                pNa[21 + i + 7], pNa[21 + i + 6], pNa[21 + i + 5], pNa[21 + i + 4],
+                                pNa[21 + i + 3], pNa[21 + i + 2], pNa[21 + i + 1], pNa[21 + i]);
+                            Ns_vec = _mm256_set_epi32(
+                                Ns[21 + i + 7], Ns[21 + i + 6], Ns[21 + i + 5], Ns[21 + i + 4],
+                                Ns[21 + i + 3], Ns[21 + i + 2], Ns[21 + i + 1], Ns[21 + i]);
+                            __m256i d1_vec = _mm256_sub_epi32(pNa_vec, Ns_vec);
+                            C_vec = _mm256_add_epi32(C_vec, _mm256_mullo_epi32(d1_vec, d1_vec));
+                            // pNa_vec = _mm256_loadu_si256((__m256i*)&pNa[42 + i]);
+                            // Ns_vec = _mm256_loadu_si256((__m256i*)&Ns[42 + i]);
+                            pNa_vec = _mm256_set_epi32(
+                                pNa[42 + i + 7], pNa[42 + i + 6], pNa[42 + i + 5], pNa[42 + i + 4],
+                                pNa[42 + i + 3], pNa[42 + i + 2], pNa[42 + i + 1], pNa[42 + i]);
+                            Ns_vec = _mm256_set_epi32(
+                                Ns[42 + i + 7], Ns[42 + i + 6], Ns[42 + i + 5], Ns[42 + i + 4],
+                                Ns[42 + i + 3], Ns[42 + i + 2], Ns[42 + i + 1], Ns[42 + i]);
+                            __m256i d2_vec = _mm256_sub_epi32(pNa_vec, Ns_vec);
+                            C_vec = _mm256_add_epi32(C_vec, _mm256_mullo_epi32(d2_vec, d2_vec));
+
+                            cnt += 8;
+                        }
+                        // Horizontal add to get the final C value
+                        // __m256i hadd = _mm256_hadd_epi32(C_vec, C_vec);
+                        // __m128i low = _mm256_castsi256_si128(hadd);
+                        // __m128i high = _mm256_extractf128_si256(hadd, 1);
+                        // __m128i sum_final = _mm_add_epi32(low, high);
+                        // int C = _mm_cvtsi128_si32(sum_final);
+                        int sum[8];
+                        _mm256_store_si256((__m256i*)sum, C_vec);
+                        int C = sum[0] + sum[1] + sum[2] + sum[3] +
+                                sum[4] + sum[5] + sum[6] + sum[7];
+                        */
+                        // ------------------------------------------------------
+                        // int C = 0;
+                        // int cnt = 0;
+                        // for (int i = 0; i < nNs / 8; i += 8) {
+                        //     for (int j = 0; j < 8; j++) {
+                        //         int i_j = i + j;
+                        //         int d0 = pNa[i_j]      - Ns[i_j];
+                        //         int d1 = pNa[21 + i_j] - Ns[21 + i_j];
+                        //         int d2 = pNa[42 + i_j] - Ns[42 + i_j];
+                        //         C += d0*d0 + d1*d1 + d2*d2;
+                        //     }
+                        //     cnt += 8;
+                        // }
+
+                        // if (L < levels-1) {
+                        //     // In the last level, we have 12 neighbors
+                        //     // In other levels, we have 21 neighbors
+                        //     // Separately handle the last element of the neighborhood
+                        //     int d0 = pNa[20] - Ns[20];
+                        //     int d1 = pNa[41] - Ns[41];
+                        //     int d2 = pNa[62] - Ns[62];
+                        //     C += d0*d0 + d1*d1 + d2*d2;
+                        // }
+
+                        for (int i = cnt; i < nNs; i++) {
+                            int d0 = pNa[i]      - Ns[i];
+                            int d1 = pNa[21 + i] - Ns[21 + i];
+                            int d2 = pNa[42 + i] - Ns[42 + i];
                             C += d0*d0 + d1*d1 + d2*d2;
                         }
                 
