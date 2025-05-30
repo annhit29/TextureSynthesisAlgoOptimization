@@ -127,7 +127,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
             for (int j = 0; j < nw; j++) {
                 // unroll by CHANNELS then do scalar replacement:
                 int src_base = PIXEL_TO_IDX(2*i, 2*j, cw, 0);
-                double b0 = blur[src_base ];
+                double b0 = blur[src_base];
                 double b1 = blur[src_base + 1];
                 double b2 = blur[src_base + 2];
                 int dst_base = PIXEL_TO_IDX(i, j, nw, 0);
