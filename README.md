@@ -20,8 +20,9 @@ This is a python implementation for Fast Texture synthesis using Tree-structured
 Go to the `team66/build` directory and run the following commands from there. 
 
 Compile: 
-- `make`: compiles the baseline and all optimizations
-- `make <opt>`: compiles the version given by `<opt>`, where `<opt>` in {`baseline`, `opt_X`}
+- `make`: compiles the baseline and all optimizations (both with and without op counting turned on)
+- `make timing_<opt>`: compiles the version given by `<opt>`, where `<opt>` in {`baseline`, `opt_X`}
+- `make opcount_<opt>`: compiles version `<opt>`, with op counting turned on
 
 Run: 
 - `make run OPT=<opt>`: runs the corresponding optimization
@@ -31,6 +32,7 @@ Run:
     
     where `INPUT_IMG`, `OUTPUT_IMG`, `RESULT_NAME` can be given as additional, optional arguments to `make run`
     Remember to `mkdir` `team66/<opt>/measurements` and `team66/<opt>/outputs` before running.
+- `make run_opcount OPT=<opt>`: runs once for every size and writes the **op count** into `team66/<opt>/measurements/RESULT_NAME_opCount.csv`
 - `make run_output OPT=<opt>`: same as above, but only outputs the generated textures and does not run the timing measurements
 
 Clean: 
