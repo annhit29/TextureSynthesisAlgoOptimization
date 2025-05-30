@@ -18,14 +18,17 @@
 
 #define PIXEL_TO_IDX(x, y, size, c) ((x * size + y) * CHANNELS + c)
 
-// 5×5 Gaussian kernel not normalized by 1/256 yet
-static const int kernel[5][5] = {
-    { 1, 4,  6,  4, 1 },
+// 5×5 Gaussian kernel normalized by 1/256
+//opt_8 change: use int instead of double for kernel
+static const int kernel_int[5][5] = {
+    { 1,  4,  6,  4, 1 },
     { 4, 16, 24, 16, 4 },
     { 6, 24, 36, 24, 6 },
     { 4, 16, 24, 16, 4 },
     { 1,  4,  6,  4, 1 }
 };
+//opt_8 change: single reciprocal, a constant for "1/256"
+static const double inv256 = 1.0 / 256.0;
 
 // relative offsets for the 5×5 lower‐neighborhood (as in Python code)
 const int neigh[][2] = {
@@ -73,7 +76,7 @@ Build a Gaussian pyramid of `levels` levels from a square image of size `size`×
 - int **pyr: an array of pointers to level-buffers (a flat W×H image at level L)
             pyr[0] points at your original image buffer, pyr[1] points at your first downsampled level, and so on.
 */
-static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int widths[], int heights[], int *blur) {
+static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int widths[], int heights[], double *blur) {
     // Level 0 = original
     widths[0] = heights[0] = size;
     memcpy(pyr[0], image, sizeof(int)*size*size*CHANNELS);
@@ -88,6 +91,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
         for (int i = 0; i < ch; i++) {
             for (int j = 0; j < cw; j++) {
                 // unroll by CHANNELS then do scalar replacement:
+                //opt_8 change: use int instead of double for sum variables
                 int sum0 = 0, sum1 = 0, sum2 = 0;
                 // 5×5 convolution
                 for (int ki = 0; ki < 5; ki++) {
@@ -95,23 +99,27 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                         int ii = (i + ki - 2 + ch) % ch;
                         int jj = (j + kj - 2 + cw) % cw;
                         int base = PIXEL_TO_IDX(ii, jj, cw, 0);
-                        int kval = kernel[ki][kj];
-                        int p0 = current[base];
-                        int p1 = current[base + 1];
-                        int p2 = current[base + 2];
+                        //opt_8 change: use the precomputed kernel_int
+                        int kval = kernel_int[ki][kj];
+                        //opt_8: change from double to unsigned char (not even int). sizeof(unsigned char) = 1 byte, so it is ranged from 0 to 255.
+                        //We use `unsigned char` because the input is in 0-255 range => avoid negative values && reduce memory usage (fewer bytes loaded)
+                        unsigned char p0 = current[base];
+                        unsigned char p1 = current[base + 1];
+                        unsigned char p2 = current[base + 2];
                         sum0 += kval * p0;
                         sum1 += kval * p1;
                         sum2 += kval * p2;
                     }
                 }
                 int out_base = PIXEL_TO_IDX(i, j, cw, 0);
-                blur[out_base + 0] = sum0;
-                blur[out_base + 1] = sum1;
-                blur[out_base + 2] = sum2;
+                //opt_8 change: multiply by the value of "1/256" instead of dividing by "256"
+                blur[out_base] = sum0 * inv256; //remove "+ 0"
+                blur[out_base + 1] = sum1 * inv256;
+                blur[out_base + 2] = sum2 * inv256;
             }
         }
         // 2) Downsample with scalar replacement
-        int nw = cw / 2, nh = ch / 2;
+        int nw = cw >> 1, nh = ch >> 1;
         widths[L] = nw;
         heights[L] = nh;
         int *down = pyr[L];
@@ -119,9 +127,9 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
             for (int j = 0; j < nw; j++) {
                 // unroll by CHANNELS then do scalar replacement:
                 int src_base = PIXEL_TO_IDX(2*i, 2*j, cw, 0);
-                int b0 = blur[src_base ];
-                int b1 = blur[src_base + 1];
-                int b2 = blur[src_base + 2];
+                double b0 = blur[src_base ];
+                double b1 = blur[src_base + 1];
+                double b2 = blur[src_base + 2];
                 int dst_base = PIXEL_TO_IDX(i, j, nw, 0);
                 down[dst_base] = (int)b0;
                 down[dst_base + 1] = (int)b1;
@@ -186,28 +194,28 @@ static void find_best_match(
     int *out_x, int *out_y
 ) {
     // build target neighborhood Ns
-    int Ns[63];
+    int Ns[63]; //future opt: replace `21*3` with `63`
     int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
 
-    int bestC = 2147483647; // INT_MAX
+    double bestC = 1e300;
     int bx = 0, by = 0;
     int H = ha[L], W = wa[L];
     int triple_i=0;
     // actual computation
     for (int x = 0; x < H; x++) {
         for (int y = 0; y < W; y++) {
-            // int C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
+            // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
             
             // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
             // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
             int *pNa = &Na[(x*H+y)*63];
-            int C = 0;
+            double C = 0.0;
             for (int i = 0; i < nNs; i++) {
                 triple_i = i*3;
                 // unroll by CHANNELS then do scalar replacement:
-                int d0 = pNa[triple_i] - Ns[triple_i];
-                int d1 = pNa[triple_i + 1] - Ns[triple_i+ 1];
-                int d2 = pNa[triple_i + 2] - Ns[triple_i + 2];
+                double d0 = pNa[triple_i] - Ns[triple_i];
+                double d1 = pNa[triple_i + 1] - Ns[triple_i+ 1];
+                double d2 = pNa[triple_i + 2] - Ns[triple_i + 2];
                 C += d0*d0 + d1*d1 + d2*d2;
             }
             
@@ -238,9 +246,14 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         Gs[i]=alloc_int_buf(shift, shift,3);
     }*/
     int *Na = alloc_int_buf(size, size, 63);
+
+    int isz = size; 
+    int osz = outputSize; 
     for (int i = 0; i < levels; i++) {
-        Ga[i] = alloc_int_buf(i==0? size : size >> i, i==0? size : size >> i, CHANNELS);
-        Gs[i] = alloc_int_buf(outputSize >> i, outputSize >> i, CHANNELS);
+        Ga[i] = alloc_int_buf(isz, isz, CHANNELS);
+        Gs[i] = alloc_int_buf(osz, osz, CHANNELS);
+        isz >>= 1; 
+        osz >>= 1; 
     }
 
     // precompute offsets for upper neighborhood
@@ -286,7 +299,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     }
 
     //since outputSize > size, allocate a larger buffer  that is big enough for both pyramids.
-    int *blur = malloc(sizeof(int) * outputSize * outputSize * CHANNELS);
+    double *blur = malloc(sizeof(double) * outputSize * outputSize * CHANNELS);
     if (!blur) { perror("malloc"); exit(1); }
 
     // 2) make pyramids
@@ -337,9 +350,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
     // the final synthesized image is Gs[0]
     int *out = Gs[0];
-    for (int i = 0;i < outputSize*outputSize*3;i ++) {
-        out[i] = out[i] / 256;
-    }
 
     // free other levels
     for (int i = 1; i < levels; i++) {
