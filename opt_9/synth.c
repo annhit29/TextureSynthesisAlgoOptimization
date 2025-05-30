@@ -210,105 +210,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
         // ---------------------------------------------------------------
         // Vectorized 5×5 convolution for the inner pixels
-        // Experiment version with vectorization
-        /*
-        for (int i = 2; i < ch-2; i++) {
-            for (int j = 2; j < cw-2; j++) {
-                __m256d sum0_vec = _mm256_setzero_pd();
-                __m256d sum1_vec = _mm256_setzero_pd();
-                __m256d sum2_vec = _mm256_setzero_pd();
-                int base = PIXEL_TO_IDX(i-2, j-2, cw);
-                for (int ki = 0; ki < 5; ki++) {
-                    // __m256d p0_vec = _mm256_load_pd(&current[base]);
-                    // __m256d p1_vec = _mm256_load_pd(&current[offset + base]);
-                    // __m256d p2_vec = _mm256_load_pd(&current[offset2 + base]);
-                    // __m256d p0_vec = _mm256_cvtepi16_epi32(
-                    //     _mm_load_si128((__m128i*)&current[base]));
-                    // __m256d p1_vec = _mm256_cvtepi16_epi32(
-                    //     _mm_load_si128((__m128i*)&current[offset + base]));
-                    // __m256d p2_vec = _mm256_cvtepi16_epi32(
-                    //     _mm_load_si128((__m128i*)&current[offset2 + base]));
-                    __m256d p0_vec = _mm256_set_pd(
-                        current[base + 3], current[base + 2],
-                        current[base + 1], current[base]);
-                    __m256d p1_vec = _mm256_set_pd(
-                        current[offset + base + 3], current[offset + base + 2],
-                        current[offset + base + 1], current[offset + base]);
-                    __m256d p2_vec = _mm256_set_pd(
-                        current[offset2 + base + 3], current[offset2 + base + 2],
-                        current[offset2 + base + 1], current[offset2 + base]);
-                    sum0_vec = _mm256_fmadd_pd(kernel_vec[ki], p0_vec, sum0_vec);
-                    sum1_vec = _mm256_fmadd_pd(kernel_vec[ki], p1_vec, sum1_vec);
-                    sum2_vec = _mm256_fmadd_pd(kernel_vec[ki], p2_vec, sum2_vec);
-                    base += cw; // move to next row (ki ++)
-                }
-                // Sum up the results from the sum_vectors
-                // __m256d hadd = _mm256_hadd_pd(sum0_vec, sum0_vec);
-                // __m128d low = _mm256_castpd256_pd128(hadd);
-                // __m128d high = _mm256_extractf128_pd(hadd, 1);
-                // __m128d sum_final = _mm_add_pd(low, high);
-                // double sum0 = _mm_cvtsd_f64(sum_final);
-                // hadd = _mm256_hadd_pd(sum1_vec, sum1_vec);
-                // low = _mm256_castpd256_pd128(hadd);
-                // high = _mm256_extractf128_pd(hadd, 1);
-                // sum_final = _mm_add_pd(low, high);
-                // double sum1 = _mm_cvtsd_f64(sum_final);
-                // hadd = _mm256_hadd_pd(sum2_vec, sum2_vec);
-                // low = _mm256_castpd256_pd128(hadd);
-                // high = _mm256_extractf128_pd(hadd, 1);
-                // sum_final = _mm_add_pd(low, high);
-                // double sum2 = _mm_cvtsd_f64(sum_final);
-                double sum[4];
-                _mm256_store_pd(sum, sum0_vec);
-                double sum0 = sum[0] + sum[1] + sum[2] + sum[3];
-                _mm256_store_pd(sum, sum1_vec);
-                double sum1 = sum[0] + sum[1] + sum[2] + sum[3];
-                _mm256_store_pd(sum, sum2_vec);
-                double sum2 = sum[0] + sum[1] + sum[2] + sum[3];
-                
-                // double sum0 = 0.0, sum1 = 0.0, sum2 = 0.0;
-                // for (int ki = 0; ki < 5; ki++) {
-                //     for (int kj = 0; kj < 4; kj++) {
-                //         int ii = i + ki - 2;
-                //         int jj = j + kj - 2;
-                //         int base = PIXEL_TO_IDX(ii, jj, cw);
-                //         double kval = kernel[ki][kj];
-                //         double p0 = current[base];
-                //         double p1 = current[offset + base];
-                //         double p2 = current[offset2 + base];
-                //         sum0 += kval * p0;
-                //         sum1 += kval * p1;
-                //         sum2 += kval * p2;
-                //     }
-                // }
-
-                // Separately handle the last column
-                int kj = 4;
-                int ii = i - 2;
-                int jj = j + kj - 2;
-                for (int ki = 0; ki < 5; ki++) {
-                    int base = PIXEL_TO_IDX(ii, jj, cw);
-                    double kval = kernel[ki][kj];
-                    double p0 = current[base];
-                    double p1 = current[offset + base];
-                    double p2 = current[offset2 + base];
-                    sum0 += kval * p0;
-                    sum1 += kval * p1;
-                    sum2 += kval * p2;
-                    ii += 1;
-                }
-
-                int out_base = PIXEL_TO_IDX(i, j, cw);
-                blur[out_base] = sum0;
-                blur[offset + out_base] = sum1;
-                blur[offset2 + out_base] = sum2;
-            }
-        }
-        */
-
-        // ---------------------------------------------------------------
-        // Correct version with vectorization
-
         for (int i = 2; i < ch-2; i++) {
             for (int j = 2; j < cw-2; j++) {
                 __m256d sum0_vec = _mm256_setzero_pd();
@@ -319,15 +220,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                 for (int ki = 0; ki < 5; ki++) {
                     // I tried to put this outside the loop, but the result was somehow incorrect.
                     int base = PIXEL_TO_IDX(ii, jj, cw); 
-                    // __m256d p0_vec = _mm256_set_pd(
-                    //     current[base + 3], current[base + 2],
-                    //     current[base + 1], current[base]);
-                    // __m256d p1_vec = _mm256_set_pd(
-                    //     current[offset + base + 3], current[offset + base + 2],
-                    //     current[offset + base + 1], current[offset + base]);
-                    // __m256d p2_vec = _mm256_set_pd(
-                    //     current[offset2 + base + 3], current[offset2 + base + 2],
-                    //     current[offset2 + base + 1], current[offset2 + base]);
                     __m256d p0_vec = _mm256_cvtepi32_pd(
                         _mm_load_si128((__m128i*)&current[base]));
                     __m256d p1_vec = _mm256_cvtepi32_pd(
@@ -339,13 +231,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                     sum2_vec = _mm256_fmadd_pd(kernel_vec[ki], p2_vec, sum2_vec);
                     ii += 1; // move to next row (ki ++)
                 }
-                // double sum[4];
-                // _mm256_store_pd(sum, sum0_vec);
-                // double sum0 = sum[0] + sum[1] + sum[2] + sum[3];
-                // _mm256_store_pd(sum, sum1_vec);
-                // double sum1 = sum[0] + sum[1] + sum[2] + sum[3];
-                // _mm256_store_pd(sum, sum2_vec);
-                // double sum2 = sum[0] + sum[1] + sum[2] + sum[3];
 
                 __m256d hadd = _mm256_hadd_pd(sum0_vec, sum0_vec);
                 __m128d low = _mm256_castpd256_pd128(hadd);
@@ -385,36 +270,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                 blur[offset2 + out_base] = sum2;
             }
         }
-        
-        // ---------------------------------------------------------------
-        // Original version without vectorization
-
-        // for (int i = 2; i < ch-2; i++) { // 2 ~ ch-2
-        //     for (int j = 2; j < cw-2; j++) {
-        //         // unroll by CHANNELS then do scalar replacement:
-        //         double sum0 = 0.0, sum1 = 0.0, sum2 = 0.0;
-        //         // 5×5 convolution
-        //         for (int ki = 0; ki < 5; ki++) {
-        //             for (int kj = 0; kj < 5; kj++) {
-        //                 int ii = i + ki - 2; // -2
-        //                 int jj = j + kj - 2;
-        //                 int base = PIXEL_TO_IDX(ii, jj, cw);
-        //                 double kval = kernel[ki][kj];
-        //                 double p0 = current[base];
-        //                 double p1 = current[offset + base];
-        //                 double p2 = current[offset2 + base];
-        //                 sum0 += kval * p0;
-        //                 sum1 += kval * p1;
-        //                 sum2 += kval * p2;
-        //             }
-        //         }
-        //         int out_base = PIXEL_TO_IDX(i, j, cw); // no +2
-        //         blur[out_base] = sum0;
-        //         blur[offset + out_base] = sum1;
-        //         blur[offset2 + out_base] = sum2;
-        //     }
-        // }
-
         // ---------------------------------------------------------------
 
         // 2) Downsample with scalar replacement
@@ -487,48 +342,6 @@ static int build_neighborhood(
         }
     }
     return count;
-}
-
-// Find the best‐matching pixel in Ga (original pyramid) for
-// neighborhood at (xs,ys) in synthesized pyramid Gs at level L.
-static void find_best_match(
-    int *Na, int *wa, int *ha,
-    int **Gs, int *ws, int *hs,
-    int levels, int L, int xs, int ys,
-    int *out_x, int *out_y
-) {
-    // build target neighborhood Ns
-    int Ns[63]; //future opt: replace `21*3` with `63`
-    int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
-
-    double bestC = 1e300;
-    int bx = 0, by = 0;
-    int H = ha[L], W = wa[L];
-    // actual computation
-    for (int x = 0; x < H; x++) {
-        for (int y = 0; y < W; y++) {
-            // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
-            
-            // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
-            // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
-            int *pNa = &Na[(x*H+y)*63];
-            double C = 0.0;
-            for (int i = 0; i < nNs; i++) {
-                // unroll by CHANNELS then do scalar replacement:
-                double d0 = pNa[i] - Ns[i];
-                double d1 = pNa[21 + i] - Ns[21 + i];
-                double d2 = pNa[42 + i] - Ns[42 + i];
-                C += d0*d0 + d1*d1 + d2*d2;
-            }
-            
-            if (C < bestC) {
-                bestC = C;
-                bx = x; by = y;
-            }
-        }
-    }
-    *out_x = bx;
-    *out_y = by;
 }
 
 // The main texture‐synthesis routine.
@@ -628,8 +441,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         // Inline precompute_Na_neighborhood() in texture_synthesis(), and replce `W` with `wa[L]` 
         //in opt2 or 3: def precompute_Na_neighborhood: also removed unnecessary parameters `xs` and `ys`, and removed assignment to `Na` of `build_neighborhood` return value
         int H = ha[L];
+        int Wa = wa[L];
         for (int x = 0; x < H; x++) {
-            for (int y = 0; y < wa[L]; y++) {
+            for (int y = 0; y < Wa; y++) {
                 build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*63]);
             }
         }
@@ -640,13 +454,44 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         int offset_s2 = offset_s * 2;
         int offset_a = wa_real * wa_real;
         int offset_a2 = offset_a * 2;
-        for (int x = 0; x < hs[L]; x++) {
-            for (int y = 0; y < ws[L]; y++) {
-                int bx, by;
-                find_best_match(Na, wa, ha, Gs, ws, hs, levels, L, x, y, &bx, &by);
+        for (int xs = 0; xs < hs[L]; xs++) {
+            for (int ys = 0; ys < ws[L]; ys++) {
+                // Inline find_best_match:
+                /* Find the best‐matching pixel in Ga (original pyramid) for
+                neighborhood at (xs,ys) in synthesized pyramid Gs at level L. */
+                // build target neighborhood Ns
+                int Ns[63]; //future opt: replace `21*3` with `63`
+                int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
+                
+                double bestC = 1e300; 
+                int bx = 0, by = 0;
+
+                // actual computation
+                for (int x = 0; x < H; x++) {
+                    for (int y = 0; y < Wa; y++) {
+                    // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
+                    
+                    // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
+                    // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
+                    int *pNa = &Na[(x*H+y)*63];
+                        double C = 0.0;
+                        for (int i = 0; i < nNs; i++) {
+                            // unroll by CHANNELS then do scalar replacement:
+                            double d0 = pNa[i]      - Ns[i];
+                            double d1 = pNa[21 + i] - Ns[21 + i];
+                            double d2 = pNa[42 + i] - Ns[42 + i];
+                            C += d0*d0 + d1*d1 + d2*d2;
+                        }
+                
+                        if (C < bestC) {
+                            bestC = C;
+                            bx = x; by = y;
+                        }
+                    }
+                }
                 
                 // Unroll by CHANNELS then do scalar replacement:
-                int base_s = PIXEL_TO_IDX(x, y, ws_real);
+                int base_s = PIXEL_TO_IDX(xs, ys, ws_real);
                 int base_a = PIXEL_TO_IDX(bx, by, wa_real);
                 int r0 = Ga[L][base_a];
                 int r1 = Ga[L][offset_a + base_a];
