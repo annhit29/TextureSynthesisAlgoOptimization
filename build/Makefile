@@ -61,6 +61,9 @@ opt_9:
 opcount_baseline:
 	$(CC) $(CFLAGS) -DOPCOUNT -o $@ $(SRC) -lm
 
+opcount_opt_0:
+	$(CC) $(CFLAGS) -DOPT_0 -DOPCOUNT -o $@ $(SRC) -lm
+
 # Run a compiled binary (e.g., `make run OPT=opt_2`)
 run:
 	@echo "Running: ./timing_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)"
