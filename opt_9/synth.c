@@ -245,8 +245,8 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     int *Na = alloc_int_buf(size, size, 63);
     for (int i = 0; i < levels; i++) {
         int size_a = (size >> i) + 4; // +4 for padding
-        int size_s = (outputSize >> i) + 4;
         Ga[i] = alloc_int_buf(size_a, size_a, CHANNELS);
+        int size_s = (outputSize >> i) + 4; // +4 for padding
         Gs[i] = alloc_int_buf(size_s, size_s, CHANNELS);
     }
     int size_pad = size + 4;
@@ -453,6 +453,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     remove `int *out = Gs[0];`
     and return `Gs[0]` directly
     */
+    free(Na);
+    free(Ia_reorder);
+    free(noise_path);
     return out;
 }
 
