@@ -16,16 +16,23 @@
 #define LEVELS         5    // number of pyramid levels
 #define CHANNELS       3    // number of channels in the image
 
+#ifdef OPCOUNT
+    unsigned long op_count; 
+#endif
+
 #define PIXEL_TO_IDX(x, y, size, c) ((x * size + y) * CHANNELS + c)
 
 // 5×5 Gaussian kernel normalized by 1/256
-static const double kernel[5][5] = {
-    { 1.0/256,  4.0/256,  6.0/256,  4.0/256, 1.0/256 },
-    { 4.0/256, 16.0/256, 24.0/256, 16.0/256, 4.0/256 },
-    { 6.0/256, 24.0/256, 36.0/256, 24.0/256, 6.0/256 },
-    { 4.0/256, 16.0/256, 24.0/256, 16.0/256, 4.0/256 },
-    { 1.0/256,  4.0/256,  6.0/256,  4.0/256, 1.0/256 }
+//opt_8 change: use int instead of double for kernel
+static const int kernel_int[5][5] = {
+    { 1,  4,  6,  4, 1 },
+    { 4, 16, 24, 16, 4 },
+    { 6, 24, 36, 24, 6 },
+    { 4, 16, 24, 16, 4 },
+    { 1,  4,  6,  4, 1 }
 };
+//opt_8 change: single reciprocal, a constant for "1/256"
+static const double inv256 = 1.0 / 256.0;
 
 // relative offsets for the 5×5 lower‐neighborhood (as in Python code)
 const int neigh[][2] = {
@@ -88,30 +95,44 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
         for (int i = 0; i < ch; i++) {
             for (int j = 0; j < cw; j++) {
                 // unroll by CHANNELS then do scalar replacement:
-                double sum0 = 0.0, sum1 = 0.0, sum2 = 0.0;
+                //opt_8 change: use int instead of double for sum variables
+                int sum0 = 0, sum1 = 0, sum2 = 0;
                 // 5×5 convolution
                 for (int ki = 0; ki < 5; ki++) {
                     for (int kj = 0; kj < 5; kj++) {
                         int ii = (i + ki - 2 + ch) % ch;
                         int jj = (j + kj - 2 + cw) % cw;
                         int base = PIXEL_TO_IDX(ii, jj, cw, 0);
-                        double kval = kernel[ki][kj];
-                        double p0 = current[base];
-                        double p1 = current[base + 1];
-                        double p2 = current[base + 2];
+                        //opt_8 change: use the precomputed kernel_int
+                        int kval = kernel_int[ki][kj];
+                        //opt_8: change from double to unsigned char (not even int). sizeof(unsigned char) = 1 byte, so it is ranged from 0 to 255.
+                        //We use `unsigned char` because the input is in 0-255 range => avoid negative values && reduce memory usage (fewer bytes loaded)
+                        unsigned char p0 = current[base];
+                        unsigned char p1 = current[base + 1];
+                        unsigned char p2 = current[base + 2];
                         sum0 += kval * p0;
                         sum1 += kval * p1;
                         sum2 += kval * p2;
+                        #ifdef OPCOUNT
+                            op_count += (2*4) + 4 + (3 * 2); // 4 for PIXEL_TO_IDX
+                        #endif 
                     }
                 }
                 int out_base = PIXEL_TO_IDX(i, j, cw, 0);
-                blur[out_base + 0] = sum0;
-                blur[out_base + 1] = sum1;
-                blur[out_base + 2] = sum2;
+                //opt_8 change: multiply by the value of "1/256" instead of dividing by "256"
+                blur[out_base] = sum0 * inv256; //remove "+ 0"
+                blur[out_base + 1] = sum1 * inv256;
+                blur[out_base + 2] = sum2 * inv256;
+                #ifdef OPCOUNT
+                    op_count += 4 + 3; // 4 for PIXEL_TO_IDX
+                #endif 
             }
         }
         // 2) Downsample with scalar replacement
-        int nw = cw / 2, nh = ch / 2;
+        int nw = cw >> 1, nh = ch >> 1;
+        #ifdef OPCOUNT
+            op_count += 2; 
+        #endif 
         widths[L] = nw;
         heights[L] = nh;
         int *down = pyr[L];
@@ -119,13 +140,16 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
             for (int j = 0; j < nw; j++) {
                 // unroll by CHANNELS then do scalar replacement:
                 int src_base = PIXEL_TO_IDX(2*i, 2*j, cw, 0);
-                double b0 = blur[src_base ];
+                double b0 = blur[src_base];
                 double b1 = blur[src_base + 1];
                 double b2 = blur[src_base + 2];
                 int dst_base = PIXEL_TO_IDX(i, j, nw, 0);
                 down[dst_base] = (int)b0;
                 down[dst_base + 1] = (int)b1;
                 down[dst_base + 2] = (int)b2;
+                #ifdef OPCOUNT
+                    op_count += 2 * 4; // 4 for PIXEL_TO_IDX
+                #endif 
             }
         }
 
@@ -155,6 +179,9 @@ static int build_neighborhood(
         pixels[triple_count] = G[L][base];
         pixels[triple_count+1] = G[L][base+1];
         pixels[triple_count+2] = G[L][base+2];
+        #ifdef OPCOUNT
+            op_count += (2*3) + (2*2) + 4; // 4 for PIXEL_TO_IDX 
+        #endif
         
         count++;
     }
@@ -170,55 +197,14 @@ static int build_neighborhood(
             pixels[triple_count] = G[L+1][base];
             pixels[triple_count+1] = G[L+1][base+1];
             pixels[triple_count+2] = G[L+1][base+2];
+            #ifdef OPCOUNT
+                op_count += (2*4) + (2*2) + 4; // 4 for PIXEL_TO_IDX 
+            #endif
 
             count++;
         }
     }
     return count;
-}
-
-// Find the best‐matching pixel in Ga (original pyramid) for
-// neighborhood at (xs,ys) in synthesized pyramid Gs at level L.
-static void find_best_match(
-    int *Na, int *wa, int *ha,
-    int **Gs, int *ws, int *hs,
-    int levels, int L, int xs, int ys,
-    int *out_x, int *out_y
-) {
-    // build target neighborhood Ns
-    int Ns[63]; //future opt: replace `21*3` with `63`
-    int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
-
-    double bestC = 1e300;
-    int bx = 0, by = 0;
-    int H = ha[L], W = wa[L];
-    int triple_i=0;
-    // actual computation
-    for (int x = 0; x < H; x++) {
-        for (int y = 0; y < W; y++) {
-            // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
-            
-            // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
-            // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
-            int *pNa = &Na[(x*H+y)*63];
-            double C = 0.0;
-            for (int i = 0; i < nNs; i++) {
-                triple_i = i*3;
-                // unroll by CHANNELS then do scalar replacement:
-                double d0 = pNa[triple_i] - Ns[triple_i];
-                double d1 = pNa[triple_i + 1] - Ns[triple_i+ 1];
-                double d2 = pNa[triple_i + 2] - Ns[triple_i + 2];
-                C += d0*d0 + d1*d1 + d2*d2;
-            }
-            
-            if (C < bestC) {
-                bestC = C;
-                bx = x; by = y;
-            }
-        }
-    }
-    *out_x = bx;
-    *out_y = by;
 }
 
 // The main texture‐synthesis routine.
@@ -238,9 +224,17 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         Gs[i]=alloc_int_buf(shift, shift,3);
     }*/
     int *Na = alloc_int_buf(size, size, 63);
+
+    int isz = size; 
+    int osz = outputSize; 
     for (int i = 0; i < levels; i++) {
-        Ga[i] = alloc_int_buf(i==0? size : size >> i, i==0? size : size >> i, CHANNELS);
-        Gs[i] = alloc_int_buf(outputSize >> i, outputSize >> i, CHANNELS);
+        Ga[i] = alloc_int_buf(isz, isz, CHANNELS);
+        Gs[i] = alloc_int_buf(osz, osz, CHANNELS);
+        isz >>= 1; 
+        osz >>= 1; 
+        #ifdef OPCOUNT
+            op_count += 2; 
+        #endif
     }
 
     // precompute offsets for upper neighborhood
@@ -308,20 +302,66 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         // Inline precompute_Na_neighborhood() in texture_synthesis(), and replce `W` with `wa[L]` 
         //in opt2 or 3: def precompute_Na_neighborhood: also removed unnecessary parameters `xs` and `ys`, and removed assignment to `Na` of `build_neighborhood` return value
         int H = ha[L];
+        int Wa=wa[L];
         for (int x = 0; x < H; x++) {
-            for (int y = 0; y < wa[L]; y++) {
+            for (int y = 0; y < Wa; y++) {
+                #ifdef OPCOUNT
+                    op_count += 4; 
+                #endif
                 build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*63]);
             }
         }
 
-        for (int x = 0; x < hs[L]; x++) {
-            for (int y = 0; y < ws[L]; y++) {
-                int bx, by;
-                find_best_match(Na, wa, ha, Gs, ws, hs, levels, L, x, y, &bx, &by);
+        for (int xs = 0; xs < hs[L]; xs++) {
+            for (int ys = 0; ys < ws[L]; ys++) {
+                // Inline find_best_match:
+                /* Find the best‐matching pixel in Ga (original pyramid) for
+                neighborhood at (xs,ys) in synthesized pyramid Gs at level L. */
+                // build target neighborhood Ns
+                int Ns[63]; //future opt: replace `21*3` with `63`
+                int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
+                
+                double bestC=1e300; 
+                int bx = 0, by = 0;
+                int triple_i = 0;
+                // actual computation
+                for (int x = 0; x < H; x++) {
+                    for (int y = 0; y < Wa; y++) {
+                        // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
+                        
+                        // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
+                        // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
+                        int *pNa = &Na[(x*H+y)*63];
+                        double C = 0.0;
+                        for (int i = 0; i < nNs; i++) {
+                            triple_i = i*3;
+                            // unroll by CHANNELS then do scalar replacement:
+                            double d0 = pNa[triple_i] - Ns[triple_i];
+                            double d1 = pNa[triple_i + 1] - Ns[triple_i+ 1];
+                            double d2 = pNa[triple_i + 2] - Ns[triple_i + 2];
+                            C += d0*d0 + d1*d1 + d2*d2;
+                            #ifdef OPCOUNT
+                                op_count += 3 + 6; // without index calc
+                            #endif
+                        }
+                
+                        #ifdef OPCOUNT
+                            op_count += 1; // comparison
+                        #endif
+                        if (C < bestC) {
+                            bestC = C;
+                            bx = x; by = y;
+                        }
+                    }
+                }
+
                 
                 // Unroll by CHANNELS then do scalar replacement:
-                int dst_base = PIXEL_TO_IDX(x, y, ws[L], 0);
+                int dst_base = PIXEL_TO_IDX(xs, ys, ws[L], 0);
                 int src_base = PIXEL_TO_IDX(bx, by, wa[L], 0);
+                #ifdef OPCOUNT
+                    op_count += 2*4; // 4 for PIXEL_TO_IDX
+                #endif
                 int r0 = Ga[L][src_base];
                 int r1 = Ga[L][src_base + 1];
                 int r2 = Ga[L][src_base + 2];
@@ -349,65 +389,3 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     */
     return out;
 }
-
-/*
-int main(int argc, char **argv) {
-    if (argc != 3) {
-        fprintf(stderr, "Usage: %s input.jpg output.jpg\n", argv[0]);
-        return 1;
-    }
-
-    int w, h, channels;
-    unsigned char *img = stbi_load(argv[1], &w, &h, &channels, 3);
-    printf("Loaded %s (%dx%d, channels: %d)\n", argv[1], w, h, channels);
-    if (!img) {
-        fprintf(stderr, "Error loading %s\n", argv[1]);
-        return 1;
-    }
-    if (w < INPUT_SIZE || h < INPUT_SIZE) {
-        fprintf(stderr, "Input must be at least %dx%d\n", INPUT_SIZE, INPUT_SIZE);
-        stbi_image_free(img);
-        return 1;
-    }
-
-    // Crop to INPUT_SIZE×INPUT_SIZE and convert to grayscale ints
-    int *Ia = alloc_int_buf(INPUT_SIZE, INPUT_SIZE, CHANNELS);
-    for (int i = 0; i < INPUT_SIZE; i++) {
-        for (int j = 0; j < INPUT_SIZE; j++) {
-            for (int c = 0; c < channels; c++) {
-                int idx = PIXEL_TO_IDX(i, j, INPUT_SIZE, c);
-                Ia[idx] = img[idx];
-            }
-        }
-    }
-    stbi_image_free(img);
-
-    // Synthesize
-    int *out = texture_synthesis(Ia, INPUT_SIZE, OUTPUT_SIZE, CHANNELS, LEVELS);
-
-    // Convert to unsigned char and write jpg
-    unsigned char *out8 = malloc(OUTPUT_SIZE*OUTPUT_SIZE*CHANNELS);
-    for (int i = 0; i < OUTPUT_SIZE*OUTPUT_SIZE*CHANNELS; i++)
-        out8[i] = (unsigned char)out[i];
-
-    if (!stbi_write_jpg(argv[2], OUTPUT_SIZE, OUTPUT_SIZE, CHANNELS, out8, OUTPUT_SIZE)) {
-        fprintf(stderr, "Error writing %s\n", argv[2]);
-        return 1;
-    }
-    printf("Wrote synthesized texture to %s\n", argv[2]);
-
-    free(Ia);
-    free(out8);
-    return 0;
-}
-// */
-
-// use C99 version, the recommanded version.
-// gcc -std=c99 -O0 -o synth synth.c -lm
-// ./synth input1.jpg output_c.jpg
-// ./synth ../inputs/input_textures/input1.jpg outputs/output_c.jpg
-
-// python3 testing/compare.py baseline/outputs/output_alloc.jpg baseline/outputs/output_no_alloc.jpg 
-
-// gcc -std=c99 -O0 -o timing ../timing/timing.c -lm
-// ./timing ../inputs/input_textures/input1.jpg outputs/output.jpg
