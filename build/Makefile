@@ -1,13 +1,12 @@
 # Compiler and flags
 CC = gcc
 OPT_LEVEL ?= native      # you can override to, e.g., "skylake-avx512"
-CFLAGS = -std=c99                                        \
-         -Ofast                                           \
-         -march=$(OPT_LEVEL)                             \
-         -flto                                            \
-         -funroll-loops                                  \
-         -fstrict-aliasing                               \
-         -fomit-frame-pointer                            \
+CFLAGS = -std=c99                                        	\
+         -O3                                           		\
+         -flto                                            	\
+         -funroll-loops                                  	\
+         -fstrict-aliasing                               	\
+         -fomit-frame-pointer                            	\
          -ftree-vectorize
 
 # Source file
