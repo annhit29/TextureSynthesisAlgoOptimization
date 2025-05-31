@@ -46,6 +46,7 @@ Eg: `cd opt_10`
     ```
     sudo cpupower frequency-set -g performance
     ```
+    Else: skip this step
 3. Compile: (Run without flag for baseline implementation.)
     ```
     gcc -std=c99 -O0 -D<FLAG_FOR_SYNTH_VER> -o timing ../timing/timing.c -lm 
@@ -56,9 +57,9 @@ If Linux OS:
     taskset -c 0 ./timing ../inputs/input_textures/<input>.jpg outputs/<output> [measurements/<measurement_filename>]
     ```
 Else:
-    ```
-    ./timing ../inputs/input_textures/<input>.jpg outputs/<output> [measurements/<measurement_filename>]
-    ```
+```
+./timing ../inputs/input_textures/<input>.jpg outputs/<output> [measurements/<measurement_filename>]
+```
     - argv[1]: input JPG image
     - argv[2]: path to + name for the output JPG image. 
         Should be given without the `.jpg` suffix!
