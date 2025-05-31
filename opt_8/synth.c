@@ -322,22 +322,23 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
                 
                 double bestC=1e300; 
-                int bx=0,by=0;
-
+                int bx = 0, by = 0;
+                int triple_i = 0;
                 // actual computation
                 for (int x = 0; x < H; x++) {
                     for (int y = 0; y < Wa; y++) {
-                    // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
-                    
-                    // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
-                    // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
-                    int *pNa = &Na[(x*H+y)*63];
+                        // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
+                        
+                        // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
+                        // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
+                        int *pNa = &Na[(x*H+y)*63];
                         double C = 0.0;
                         for (int i = 0; i < nNs; i++) {
+                            triple_i = i*3;
                             // unroll by CHANNELS then do scalar replacement:
-                            double d0 = pNa[i*3]     - Ns[i*3];
-                            double d1 = pNa[i*3 + 1] - Ns[i*3 + 1];
-                            double d2 = pNa[i*3 + 2] - Ns[i*3 + 2];
+                            double d0 = pNa[triple_i] - Ns[triple_i];
+                            double d1 = pNa[triple_i + 1] - Ns[triple_i+ 1];
+                            double d2 = pNa[triple_i + 2] - Ns[triple_i + 2];
                             C += d0*d0 + d1*d1 + d2*d2;
                             #ifdef OPCOUNT
                                 op_count += 3 + 6; // without index calc
