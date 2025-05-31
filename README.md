@@ -40,12 +40,22 @@ Clean:
 
 
 ## Without Make
-1. Go to directory of optimization version (Make sure you run the compile & run commands from there!!!!)
-2. Compile: (Run without flag for baseline implementation.)
+1. Go to directory of optimization version (Make sure you run the compile & run commands from there!!!!)\
+Eg: `cd opt_10`
+2. If Linux OS:
+    ```
+    sudo cpupower frequency-set -g performance
+    ```
+3. Compile: (Run without flag for baseline implementation.)
     ```
     gcc -std=c99 -O0 -D<FLAG_FOR_SYNTH_VER> -o timing ../timing/timing.c -lm 
     ```
-3. Run: 
+4. Run: 
+If Linux OS:
+    ```
+    taskset -c 0 ./timing ../inputs/input_textures/<input>.jpg outputs/<output> [measurements/<measurement_filename>]
+    ```
+Else:
     ```
     ./timing ../inputs/input_textures/<input>.jpg outputs/<output> [measurements/<measurement_filename>]
     ```
@@ -79,4 +89,13 @@ If everything matches, we should see (for each pair of compared files):
 MSE: 0.0
 Max absolute diff: 0
 Wrote difference image to diff.jpg
+```
+
+\
+\
+Useful commands:
+```
+git stash
+git pull origin timing
+git stash pop
 ```

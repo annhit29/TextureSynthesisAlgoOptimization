@@ -14,3 +14,17 @@ Allocation & shifts (levels of pyramid) repeatedly shift >> 1
 
 ==> Only a very slight improvement for output size 96, 
 for all other sizes the runtime gets slightly worse. 
+
+\
+Linux OS:
+without fully-inlined:
+Output Size, 96
+tsc_x86, 8439632006.400000
+
+Output Size, 96, 128, 160, 192, 224, 256
+tsc_x86, 8557089287.800000, 15001009698.000000, 23526768718.400002, 33754238171.200001, 45921706535.400002, 59957374008.800003
+
+
+fully-inlined:
+Output Size, 96
+tsc_x86, 10200469458.600000
