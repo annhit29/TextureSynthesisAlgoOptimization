@@ -119,13 +119,13 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                     }
                 }
                 int out_base = PIXEL_TO_IDX(i, j, cw, 0);
-                #ifdef OPCOUNT
-                    op_count += 4; // 4 for PIXEL_TO_IDX
-                #endif 
                 //opt_8 change: multiply by the value of "1/256" instead of dividing by "256"
                 blur[out_base] = sum0 * inv256; //remove "+ 0"
-                blur[out_base + 1] = sum1;
-                blur[out_base + 2] = sum2;
+                blur[out_base + 1] = sum1 * inv256;
+                blur[out_base + 2] = sum2 * inv256;
+                #ifdef OPCOUNT
+                    op_count += 4 + 3; // 4 for PIXEL_TO_IDX
+                #endif 
             }
         }
         // 2) Downsample with scalar replacement
