@@ -10,6 +10,7 @@
 // third-party library https://github.com/nothings/stb
 #include <stdbool.h>
 #include <sys/stat.h>
+#include <immintrin.h>
 
 #define INPUT_SIZE    64    // cropping size of the source texture
 #define OUTPUT_SIZE  128    // size of the synthesized output
@@ -324,6 +325,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 double bestC=1e300; 
                 int bx = 0, by = 0;
                 int triple_i = 0;
+                int triple_i_0,triple_i_1,triple_i_2,triple_i_3;
                 // actual computation
                 for (int x = 0; x < H; x++) {
                     for (int y = 0; y < Wa; y++) {
@@ -332,8 +334,48 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                         // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
                         // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
                         int *pNa = &Na[(x*H+y)*63];
+
                         double C = 0.0;
-                        for (int i = 0; i < nNs; i++) {
+                        double C_0 = 0.0;
+                        double C_1 = 0.0; 
+                        double C_2 = 0.0; 
+                        double C_3 = 0.0; 
+
+                        int i = 0; 
+                        for (; i < nNs-4; i+=4) {
+                            triple_i_0 = i*3;
+                            triple_i_1 = (i+1)*3;
+                            triple_i_2 = (i+2)*3;
+                            triple_i_3 = (i+3)*3;
+
+                            double d0_0 = pNa[triple_i_0] - Ns[triple_i_0];
+                            double d0_1 = pNa[triple_i_1] - Ns[triple_i_1];
+                            double d0_2 = pNa[triple_i_2] - Ns[triple_i_2];
+                            double d0_3 = pNa[triple_i_3] - Ns[triple_i_3];
+
+                            double d1_0 = pNa[triple_i_0 + 1] - Ns[triple_i_0 + 1];
+                            double d1_1 = pNa[triple_i_1 + 1] - Ns[triple_i_1 + 1];
+                            double d1_2 = pNa[triple_i_2 + 1] - Ns[triple_i_2 + 1];
+                            double d1_3 = pNa[triple_i_3 + 1] - Ns[triple_i_3 + 1];
+
+                            double d2_0 = pNa[triple_i_0 + 2] - Ns[triple_i_0 + 2];
+                            double d2_1 = pNa[triple_i_1 + 2] - Ns[triple_i_1 + 2];
+                            double d2_2 = pNa[triple_i_2 + 2] - Ns[triple_i_2 + 2];
+                            double d2_3 = pNa[triple_i_3 + 2] - Ns[triple_i_3 + 2];
+
+                            C_0 += d0_0*d0_0 + d1_0*d1_0 + d2_0*d2_0;
+                            C_1 += d0_1*d0_1 + d1_1*d1_1 + d2_1*d2_1;
+                            C_2 += d0_2*d0_2 + d1_2*d1_2 + d2_2*d2_2;
+                            C_3 += d0_3*d0_3 + d1_3*d1_3 + d2_3*d2_3;
+
+                        }
+                        C += C_0 + C_1 + C_2 + C_3;
+
+                        for (; i < nNs; i++) {
+                            // if(xs == 0 && ys == 0 && x == 0 && y < 5) {
+                            //     printf("i = %d\n", i); 
+                            // }
+
                             triple_i = i*3;
                             // unroll by CHANNELS then do scalar replacement:
                             double d0 = pNa[triple_i] - Ns[triple_i];
@@ -389,65 +431,3 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     */
     return out;
 }
-
-/*
-int main(int argc, char **argv) {
-    if (argc != 3) {
-        fprintf(stderr, "Usage: %s input.jpg output.jpg\n", argv[0]);
-        return 1;
-    }
-
-    int w, h, channels;
-    unsigned char *img = stbi_load(argv[1], &w, &h, &channels, 3);
-    printf("Loaded %s (%dx%d, channels: %d)\n", argv[1], w, h, channels);
-    if (!img) {
-        fprintf(stderr, "Error loading %s\n", argv[1]);
-        return 1;
-    }
-    if (w < INPUT_SIZE || h < INPUT_SIZE) {
-        fprintf(stderr, "Input must be at least %dx%d\n", INPUT_SIZE, INPUT_SIZE);
-        stbi_image_free(img);
-        return 1;
-    }
-
-    // Crop to INPUT_SIZE×INPUT_SIZE and convert to grayscale ints
-    int *Ia = alloc_int_buf(INPUT_SIZE, INPUT_SIZE, CHANNELS);
-    for (int i = 0; i < INPUT_SIZE; i++) {
-        for (int j = 0; j < INPUT_SIZE; j++) {
-            for (int c = 0; c < channels; c++) {
-                int idx = PIXEL_TO_IDX(i, j, INPUT_SIZE, c);
-                Ia[idx] = img[idx];
-            }
-        }
-    }
-    stbi_image_free(img);
-
-    // Synthesize
-    int *out = texture_synthesis(Ia, INPUT_SIZE, OUTPUT_SIZE, CHANNELS, LEVELS);
-
-    // Convert to unsigned char and write jpg
-    unsigned char *out8 = malloc(OUTPUT_SIZE*OUTPUT_SIZE*CHANNELS);
-    for (int i = 0; i < OUTPUT_SIZE*OUTPUT_SIZE*CHANNELS; i++)
-        out8[i] = (unsigned char)out[i];
-
-    if (!stbi_write_jpg(argv[2], OUTPUT_SIZE, OUTPUT_SIZE, CHANNELS, out8, OUTPUT_SIZE)) {
-        fprintf(stderr, "Error writing %s\n", argv[2]);
-        return 1;
-    }
-    printf("Wrote synthesized texture to %s\n", argv[2]);
-
-    free(Ia);
-    free(out8);
-    return 0;
-}
-// */
-
-// use C99 version, the recommanded version.
-// gcc -std=c99 -O0 -o synth synth.c -lm
-// ./synth input1.jpg output_c.jpg
-// ./synth ../inputs/input_textures/input1.jpg outputs/output_c.jpg
-
-// python3 testing/compare.py baseline/outputs/output_alloc.jpg baseline/outputs/output_no_alloc.jpg 
-
-// gcc -std=c99 -O0 -o timing ../timing/timing.c -lm
-// ./timing ../inputs/input_textures/input1.jpg outputs/output.jpg
