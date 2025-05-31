@@ -2,7 +2,7 @@
 CC = gcc
 OPT_LEVEL ?= native      # you can override to, e.g., "skylake-avx512"
 CFLAGS = -std=c99                                        	\
-         -O3                                           		\
+		 -march=$(OPT_LEVEL)								\
          -flto                                            	\
          -funroll-loops                                  	\
          -fstrict-aliasing                               	\
