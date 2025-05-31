@@ -92,8 +92,8 @@ opcount_opt_6a: $(SRC) ../opt_6a/synth.c
 opcount_opt_7: $(SRC) ../opt_7/synth.c
 	$(CC) $(CFLAGS) -DOPT_7 -DOPCOUNT -o $@ $(SRC) -lm
 
-opcount_opt_8: 
-	echo TODO: $@
+opcount_opt_8: $(SRC) ../opt_8/synth.c
+	$(CC) $(CFLAGS) -DOPT_8 -DOPCOUNT -o $@ $(SRC) -lm
 
 opcount_opt_9: 
 	echo TODO: $@
