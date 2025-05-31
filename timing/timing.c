@@ -82,7 +82,6 @@
 int output_sizes[] = {OUTPUT_SIZES};
 
 
-#define CYCLES_REQUIRED 1e8
 #define REP 10 // number of repetitions for measurements
 #define MEASUREMENTS_DIR "measurements/"
 
@@ -106,40 +105,19 @@ int output_sizes[] = {OUTPUT_SIZES};
 #ifdef __x86_64__
 double perf_test_tsc(synth_func synth, int *Ia, int inputSize, int outputSize, int channels, int levels) {
     double cycles = 0.;
-    long num_runs = 1; // 100
-    double multiplier = 1;
     myInt64 start, end;
-
-    // Warm-up phase: we determine a number of executions that allows
-    // the code to be executed for at least CYCLES_REQUIRED cycles.
-    // This helps excluding timing overhead when measuring small runtimes.
-    do {
-        printf("num_runs: %ld, multiplier: %lf, cycles so far: %lf\n", num_runs, multiplier, cycles);
-        num_runs = num_runs * multiplier;
-        start = start_tsc();
-        for (size_t i = 0; i < num_runs; i++) {
-            SYNTH_CALL(synth, Ia, inputSize, outputSize, levels); 
-        }
-        end = stop_tsc(start);
-
-        cycles = (double)end;
-        multiplier = (CYCLES_REQUIRED) / (cycles);
-
-    } while (multiplier > 2);
-
 
     // Actual performance measurements repeated REP times.
     // We simply store all results and compute medians during post-processing.
-    printf("Run %d x %ld times for measurements...\n", REP, num_runs);
+    printf("Run %d times for measurements...\n", REP);
     double total_cycles = 0;
     for (size_t j = 0; j < REP; j++) {
+        printf("Repetition %lu:\n", j); 
 
         start = start_tsc();
-        for (size_t i = 0; i < num_runs; ++i) {
-            SYNTH_CALL(synth, Ia, inputSize, outputSize, levels);           
-        }
+        SYNTH_CALL(synth, Ia, inputSize, outputSize, levels);           
         end = stop_tsc(start);
-        cycles = ((double)end) / num_runs;
+        cycles = ((double)end); 
         total_cycles += cycles;
     }
     total_cycles /= REP;

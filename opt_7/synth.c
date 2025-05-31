@@ -16,6 +16,10 @@
 #define LEVELS         5    // number of pyramid levels
 #define CHANNELS       3    // number of channels in the image
 
+#ifdef OPCOUNT
+    unsigned long op_count; 
+#endif
+
 #define PIXEL_TO_IDX(x, y, size, c) ((x * size + y) * CHANNELS + c)
 
 // 5×5 Gaussian kernel normalized by 1/256
@@ -102,9 +106,15 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                         sum0 += kval * p0;
                         sum1 += kval * p1;
                         sum2 += kval * p2;
+                        #ifdef OPCOUNT
+                            op_count += (2*4) + 4 + (3 * 2); // 4 for PIXEL_TO_IDX
+                        #endif 
                     }
                 }
                 int out_base = PIXEL_TO_IDX(i, j, cw, 0);
+                #ifdef OPCOUNT
+                    op_count += 4; // 4 for PIXEL_TO_IDX
+                #endif 
                 blur[out_base + 0] = sum0;
                 blur[out_base + 1] = sum1;
                 blur[out_base + 2] = sum2;
@@ -112,6 +122,9 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
         }
         // 2) Downsample with scalar replacement
         int nw = cw >> 1, nh = ch >> 1;
+        #ifdef OPCOUNT
+            op_count += 2; 
+        #endif 
         widths[L] = nw;
         heights[L] = nh;
         int *down = pyr[L];
@@ -126,6 +139,9 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                 down[dst_base] = (int)b0;
                 down[dst_base + 1] = (int)b1;
                 down[dst_base + 2] = (int)b2;
+                #ifdef OPCOUNT
+                    op_count += 2 * 4; // 4 for PIXEL_TO_IDX
+                #endif 
             }
         }
 
@@ -155,6 +171,9 @@ static int build_neighborhood(
         pixels[triple_count] = G[L][base];
         pixels[triple_count+1] = G[L][base+1];
         pixels[triple_count+2] = G[L][base+2];
+        #ifdef OPCOUNT
+            op_count += (2*3) + (2*2) + 4; // 4 for PIXEL_TO_IDX 
+        #endif
         
         count++;
     }
@@ -170,6 +189,9 @@ static int build_neighborhood(
             pixels[triple_count] = G[L+1][base];
             pixels[triple_count+1] = G[L+1][base+1];
             pixels[triple_count+2] = G[L+1][base+2];
+            #ifdef OPCOUNT
+                op_count += (2*4) + (2*2) + 4; // 4 for PIXEL_TO_IDX 
+            #endif
 
             count++;
         }
@@ -202,6 +224,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         Gs[i] = alloc_int_buf(osz, osz, CHANNELS);
         isz >>= 1; 
         osz >>= 1; 
+        #ifdef OPCOUNT
+            op_count += 2; 
+        #endif
     }
 
     // precompute offsets for upper neighborhood
@@ -272,6 +297,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         int Wa=wa[L];
         for (int x = 0; x < H; x++) {
             for (int y = 0; y < Wa; y++) {
+                #ifdef OPCOUNT
+                    op_count += 4; 
+                #endif
                 build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*63]);
             }
         }
@@ -286,25 +314,32 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
                 
                 double bestC=1e300; 
-                int bx=0,by=0;
-
+                int bx = 0, by = 0;
+                int triple_i = 0;
                 // actual computation
                 for (int x = 0; x < H; x++) {
                     for (int y = 0; y < Wa; y++) {
-                    // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
-                    
-                    // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
-                    // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
-                    int *pNa = &Na[(x*H+y)*63];
+                        // double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
+                        
+                        // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
+                        // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
+                        int *pNa = &Na[(x*H+y)*63];
                         double C = 0.0;
                         for (int i = 0; i < nNs; i++) {
+                            triple_i = i*3;
                             // unroll by CHANNELS then do scalar replacement:
-                            double d0 = pNa[i*3]     - Ns[i*3];
-                            double d1 = pNa[i*3 + 1] - Ns[i*3 + 1];
-                            double d2 = pNa[i*3 + 2] - Ns[i*3 + 2];
+                            double d0 = pNa[triple_i] - Ns[triple_i];
+                            double d1 = pNa[triple_i + 1] - Ns[triple_i+ 1];
+                            double d2 = pNa[triple_i + 2] - Ns[triple_i + 2];
                             C += d0*d0 + d1*d1 + d2*d2;
+                            #ifdef OPCOUNT
+                                op_count += 3 + 6; // without index calc
+                            #endif
                         }
                 
+                        #ifdef OPCOUNT
+                            op_count += 1; // comparison
+                        #endif
                         if (C < bestC) {
                             bestC = C;
                             bx = x; by = y;
@@ -316,6 +351,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 // Unroll by CHANNELS then do scalar replacement:
                 int dst_base = PIXEL_TO_IDX(xs, ys, ws[L], 0);
                 int src_base = PIXEL_TO_IDX(bx, by, wa[L], 0);
+                #ifdef OPCOUNT
+                    op_count += 2*4; // 4 for PIXEL_TO_IDX
+                #endif
                 int r0 = Ga[L][src_base];
                 int r1 = Ga[L][src_base + 1];
                 int r2 = Ga[L][src_base + 2];
