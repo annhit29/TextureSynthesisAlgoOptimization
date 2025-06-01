@@ -357,27 +357,23 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                             //         (__m128i*)&pNa[i*3]));
 
                             // }
-                            // // if (y > 0) {
                             //     printf("i = %d < %d\n", i, nNs-3); 
                             //     printf("Na: %p, Ns: %p\n", &pNa[i*3], &Ns[i * 3]);
                             //     printf("hello, (x,y) = (%d,%d) i*3 = %d\n", x, y, i*3);
 
                             RgbR_Na = _mm256_cvtepi32_pd(_mm_loadu_si128(
                                 (__m128i*)&pNa[RgbR_offs]));
-
-                            // // }
-                            // printf("bye \n");
-                            RgbR_Ns = _mm256_cvtepi32_pd(_mm_loadu_si128(
+                            RgbR_Ns = _mm256_cvtepi32_pd(_mm_load_si128(
                                 (__m128i*)( &Ns[RgbR_offs])));
                             // GbrG
                             GbrG_Na = _mm256_cvtepi32_pd(_mm_loadu_si128(
                                 (__m128i*)(&pNa[GbrG_offs])));
-                            GbrG_Ns = _mm256_cvtepi32_pd(_mm_loadu_si128(
+                            GbrG_Ns = _mm256_cvtepi32_pd(_mm_load_si128(
                                 (__m128i*)( &Ns[GbrG_offs])));
                             // BrgB
                             BrgB_Na = _mm256_cvtepi32_pd(_mm_loadu_si128(
                                 (__m128i*)(&pNa[BrgB_offs])));
-                            BrgB_Ns = _mm256_cvtepi32_pd(_mm_loadu_si128(
+                            BrgB_Ns = _mm256_cvtepi32_pd(_mm_load_si128(
                                 (__m128i*)( &Ns[BrgB_offs])));
 
                             // COMPUTE ----
