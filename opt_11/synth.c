@@ -297,6 +297,12 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
     // 3) synthesize from top level down
     //actual computation
+    __m256d C_vec;
+    __m256d RgbR_Na; __m256d RgbR_Ns; __m256d RgbR; 
+    __m256d GbrG_Na; __m256d GbrG_Ns; __m256d GbrG; 
+    __m256d BrgB_Na; __m256d BrgB_Ns; __m256d BrgB;
+    __m256d hadd;
+    __m128d low; __m128d high; __m128d sum_final;
     for (int L = levels-1; L >= 0; L--) {
         printf("Level %d (%dx%d)…\n", L, ws[L], hs[L]); //future opt: w/o printing will be faster
         
@@ -336,46 +342,59 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                         int *pNa = &Na[(x*H+y)*63];
 
                         double C = 0.0;
-                        __m256d C_vec = _mm256_setzero_pd();
+                        C_vec = _mm256_setzero_pd();
 
                         int i = 0; 
-                        for (; i < nNs-4; i+=4) {
+                        for (; i < nNs-3; i+=4) {
                             RgbR_offs = i*3; // idx of pixel 0
-                            GbrG_offs = (i+1)*3 + 1; // idx of pixel 1
-                            BrgB_offs = (i+2)*3 + 2; // idx of pixel 2
+                            GbrG_offs = RgbR_offs + 4; // idx of pixel 1
+                            BrgB_offs = RgbR_offs + 8; // idx of pixel 2
 
                             // LOAD ----
                             // RgbR
-                            __m256d RgbR_Na = _mm256_cvtepi32_pd(_mm_loadu_si128(
-                                (__m128i*)(pNa + RgbR_offs)));
-                            __m256d RgbR_Ns = _mm256_cvtepi32_pd(_mm_loadu_si128(
-                                (__m128i*)( Ns + RgbR_offs)));
+                            // if(y >= 3) {
+                            //     RgbR_Na = _mm256_cvtepi32_pd(_mm_load_si128(
+                            //         (__m128i*)&pNa[i*3]));
+
+                            // }
+                            // // if (y > 0) {
+                            //     printf("i = %d < %d\n", i, nNs-3); 
+                            //     printf("Na: %p, Ns: %p\n", &pNa[i*3], &Ns[i * 3]);
+                            //     printf("hello, (x,y) = (%d,%d) i*3 = %d\n", x, y, i*3);
+
+                            RgbR_Na = _mm256_cvtepi32_pd(_mm_loadu_si128(
+                                (__m128i*)&pNa[RgbR_offs]));
+
+                            // // }
+                            // printf("bye \n");
+                            RgbR_Ns = _mm256_cvtepi32_pd(_mm_loadu_si128(
+                                (__m128i*)( &Ns[RgbR_offs])));
                             // GbrG
-                            __m256d GbrG_Na = _mm256_cvtepi32_pd(_mm_loadu_si128(
-                                (__m128i*)(pNa + GbrG_offs)));
-                            __m256d GbrG_Ns = _mm256_cvtepi32_pd(_mm_loadu_si128(
-                                (__m128i*)( Ns + GbrG_offs)));
+                            GbrG_Na = _mm256_cvtepi32_pd(_mm_loadu_si128(
+                                (__m128i*)(&pNa[GbrG_offs])));
+                            GbrG_Ns = _mm256_cvtepi32_pd(_mm_loadu_si128(
+                                (__m128i*)( &Ns[GbrG_offs])));
                             // BrgB
-                            __m256d BrgB_Na = _mm256_cvtepi32_pd(_mm_loadu_si128(
-                                (__m128i*)(pNa + BrgB_offs)));
-                            __m256d BrgB_Ns = _mm256_cvtepi32_pd(_mm_loadu_si128(
-                                (__m128i*)( Ns + BrgB_offs)));
+                            BrgB_Na = _mm256_cvtepi32_pd(_mm_loadu_si128(
+                                (__m128i*)(&pNa[BrgB_offs])));
+                            BrgB_Ns = _mm256_cvtepi32_pd(_mm_loadu_si128(
+                                (__m128i*)( &Ns[BrgB_offs])));
 
                             // COMPUTE ----
                             // RgbR
-                            __m256d RgbR = _mm256_sub_pd(RgbR_Na, RgbR_Ns); 
+                            RgbR = _mm256_sub_pd(RgbR_Na, RgbR_Ns); 
                             C_vec = _mm256_fmadd_pd(RgbR, RgbR, C_vec); 
                             // GbrG
-                            __m256d GbrG = _mm256_sub_pd(GbrG_Na, GbrG_Ns); 
+                            GbrG = _mm256_sub_pd(GbrG_Na, GbrG_Ns); 
                             C_vec = _mm256_fmadd_pd(GbrG, GbrG, C_vec); 
                             // BrgB
-                            __m256d BrgB = _mm256_sub_pd(BrgB_Na, BrgB_Ns); 
+                            BrgB = _mm256_sub_pd(BrgB_Na, BrgB_Ns); 
                             C_vec = _mm256_fmadd_pd(BrgB, BrgB, C_vec); 
                         }
-                        __m256d hadd = _mm256_hadd_pd(C_vec, C_vec);
-                        __m128d low = _mm256_castpd256_pd128(hadd);
-                        __m128d high = _mm256_extractf128_pd(hadd, 1);
-                        __m128d sum_final = _mm_add_pd(low, high);
+                        hadd = _mm256_hadd_pd(C_vec, C_vec);
+                        low = _mm256_castpd256_pd128(hadd);
+                        high = _mm256_extractf128_pd(hadd, 1);
+                        sum_final = _mm_add_pd(low, high);
                         C = _mm_cvtsd_f64(sum_final);
                         // C += C_0 + C_1 + C_2 + C_3;
 
