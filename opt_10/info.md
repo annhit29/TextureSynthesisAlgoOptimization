@@ -1,4 +1,4 @@
-# Optimization 6A
+# Optimization 10
 
 Pixel-to-index conversion: 
 
