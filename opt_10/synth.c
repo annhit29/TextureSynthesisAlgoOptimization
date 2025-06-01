@@ -384,7 +384,7 @@ static int *texture_synthesis(int *Ia3, int size, int outputSize, int levels) {
                 #ifdef OPCOUNT
                     op_count += 4; 
                 #endif
-                int nAbove = build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*Wa+y)*84]);
+                int nAbove = build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*84]);
                 // ─── Zero‐fill any remaining slots in this 84‐int block ───
                 for (int t = nAbove * 4; t < 84; t++) {
                     Na[(x*Wa+y)*84 + t] = 0;
@@ -415,7 +415,7 @@ static int *texture_synthesis(int *Ia3, int size, int outputSize, int levels) {
                         
                         // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
                         // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
-                        int *pNa = &Na[(x*Wa+y)*84];
+                        int *pNa = &Na[(x*H+y)*84];
                         double C = 0.0;
                         
                         // We'll process nNs × 4 ints in chunks of 8 ints (two pixels) with AVX2:
