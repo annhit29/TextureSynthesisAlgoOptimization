@@ -15,7 +15,8 @@
 #define INPUT_SIZE    64    // cropping size of the source texture
 #define OUTPUT_SIZE  128    // size of the synthesized output
 #define LEVELS         5    // number of pyramid levels
-#define CHANNELS       4    // number of channels in the image
+#define CHANNELS_3     3    // number of channels in the image
+#define CHANNELS       4    // number of channels in the image (3 + dummy X channel)
 
 #ifdef OPCOUNT
     unsigned long op_count; 
@@ -264,7 +265,6 @@ static int *texture_synthesis(int *Ia3, int size, int outputSize, int levels) {
             Ia4[out4_idx + 3] = 0; // X (dummy channel)
         }
     }
-    // free(Ia3);  // we no longer need the 3‐channel buffer
 
     //-----------dynamically allocate all pyramids and buffers-----------
     // 2. Allocate Ga and Gs pyramids, each level storing 4 channels per pixel:
@@ -296,11 +296,10 @@ static int *texture_synthesis(int *Ia3, int size, int outputSize, int levels) {
     char *noise_path = malloc(strlen("../inputs/initial_noise256.jpg")+1);
     strcpy(noise_path, "../inputs/initial_noise");
     sprintf(noise_path, "../inputs/initial_noise%d.jpg", outputSize);
-    // const char *noise_path = "Wei-En_tests/initial_noise.jpg";
     if (file_exists(noise_path)) {
-        // load the fixed noise
+        // load the fixed noise as a 3-channel buffer but not 4-channel
         int w0, h0, c0;
-        unsigned char *noise = stbi_load(noise_path, &w0, &h0, &c0, 3);
+        unsigned char *noise = stbi_load(noise_path, &w0, &h0, &c0, CHANNELS_3);
         if (!noise || w0<outputSize || h0<outputSize) {
             fprintf(stderr,
               "Error: %s must be %dx%d grayscale\n",
@@ -312,16 +311,16 @@ static int *texture_synthesis(int *Ia3, int size, int outputSize, int levels) {
         /*future opt: define Is immidiately here, without assigning to NULL first:
         int *Is = alloc_int_buf(outputSize, outputSize, 3);
         */
-        Is = alloc_int_buf(outputSize, outputSize, CHANNELS);
-        for (int i = 0; i < outputSize*outputSize*CHANNELS; i++)
+        Is = alloc_int_buf(outputSize, outputSize, CHANNELS_3);
+        for (int i = 0; i < outputSize*outputSize*CHANNELS_3; i++)
             Is[i] = noise[i];
         stbi_image_free(noise);
     }
     else {
         // generate fresh random noise
-        Is = alloc_int_buf(outputSize, outputSize, CHANNELS);
+        Is = alloc_int_buf(outputSize, outputSize, CHANNELS_3);
         srand((unsigned)time(NULL));
-        for (int i = 0; i < outputSize*outputSize*CHANNELS; i++)
+        for (int i = 0; i < outputSize*outputSize*CHANNELS_3; i++)
             Is[i] = rand() % 256;
     }
 
@@ -339,18 +338,33 @@ static int *texture_synthesis(int *Ia3, int size, int outputSize, int levels) {
 
     // Pyramid for the synthesized white‐noise image:    
     // First, build a random (or fixed) noise buffer Is4 of size outputSize×outputSize×4:
+    // Instead of always using brand‐new random noise, check if we loaded a 3-ch “Is” from file.
+    // If so, we must copy that 3-ch data into a 4-ch buffer (R,G,B,0).
     int *Is4 = alloc_int_buf(outputSize, outputSize, 4);
-    srand((unsigned)time(NULL)); //random seed for noise generation
-    // Fill Is4 with random colors (R,G,B) and 0 for X channel
-    for (int i = 0; i < outputSize * outputSize; i++) {
-        // Each pixel: random R,G,B; X = 0
-        Is4[i*4] = rand() % 256;
-        Is4[i*4 + 1] = rand() % 256;
-        Is4[i*4 + 2] = rand() % 256;
-        Is4[i*4 + 3] = 0;
+    if (Is != NULL) {
+        // We had loaded “Is” from stbi_load(noise_path).  Copy each 3-byte pixel → 4-int (R,G,B,0).
+        for (int i = 0; i < outputSize * outputSize; i++) {
+            Is4[i*4] = Is[i*3]; // R
+            Is4[i*4 + 1] = Is[i*3 + 1]; // G
+            Is4[i*4 + 2] = Is[i*3 + 2]; // B
+            Is4[i*4 + 3] = 0; // dummy X
+        }
+    } else {
+        // No file existed, so fall back to random noise as before:
+        srand((unsigned)time(NULL));
+        for (int i = 0; i < outputSize * outputSize; i++) {
+            Is4[i*4] = rand() % 256;
+            Is4[i*4 + 1] = rand() % 256;
+            Is4[i*4 + 2] = rand() % 256;
+            Is4[i*4 + 3] = 0;
+        }
     }
+    // Now build the pyramid on exactly Is4 (which either came from file or random, but matches baseline when file exists):
     gaussian_pyramid(Is4, outputSize, levels, Gs, ws, hs, blur);
-    free(Is4);    
+    free(Is4);
+    // We can now free the old Is (3-ch) if it was allocated:
+    if (Is != NULL) free(Is);
+
     // // pyramid for the synthesized image: Gs
     // gaussian_pyramid(Is, outputSize, levels, Gs, ws, hs, blur);
     
@@ -370,7 +384,11 @@ static int *texture_synthesis(int *Ia3, int size, int outputSize, int levels) {
                 #ifdef OPCOUNT
                     op_count += 4; 
                 #endif
-                build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*84]);
+                int nAbove = build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*Wa+y)*84]);
+                // ─── Zero‐fill any remaining slots in this 84‐int block ───
+                for (int t = nAbove * 4; t < 84; t++) {
+                    Na[(x*Wa+y)*84 + t] = 0;
+                }
             }
         }
 
@@ -380,9 +398,13 @@ static int *texture_synthesis(int *Ia3, int size, int outputSize, int levels) {
                 /* Find the best‐matching pixel in Ga (original pyramid) for
                 neighborhood at (xs,ys) in synthesized pyramid Gs at level L. */
                 // build target neighborhood Ns
-                int Ns[84]; //future opt: replace `21*3` with `63`
+                int Ns[84];
                 int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
-                
+                // ─── Zero‐fill any remaining slots in this Ns[] block ───
+                for (int t = nNs * 4; t < 84; t++) {
+                    Ns[t] = 0;
+                }
+
                 double bestC=1e300; 
                 int bx = 0, by = 0;
                 // int triple_i = 0;
@@ -393,7 +415,7 @@ static int *texture_synthesis(int *Ia3, int size, int outputSize, int levels) {
                         
                         // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
                         // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
-                        int *pNa = &Na[(x*H+y)*84];
+                        int *pNa = &Na[(x*Wa+y)*84];
                         double C = 0.0;
                         
                         // We'll process nNs × 4 ints in chunks of 8 ints (two pixels) with AVX2:
