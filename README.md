@@ -40,8 +40,7 @@ Clean:
 
 
 ## Without Make
-1. Go to directory of optimization version (Make sure you run the compile & run commands from there!!!!)\
-Eg: `cd opt_10`
+1. Go to directory of optimization version (Make sure you run the compile & run commands from there!!!!) Eg: `cd opt_10`
 2. If Linux OS:
     ```
     sudo cpupower frequency-set -g performance
@@ -56,10 +55,10 @@ If Linux OS:
     ```
     taskset -c 0 ./timing ../inputs/input_textures/<input>.jpg outputs/<output> [measurements/<measurement_filename>]
     ```
-Else:
-```
-./timing ../inputs/input_textures/<input>.jpg outputs/<output> [measurements/<measurement_filename>]
-```
+Else:\
+    ```
+    ./timing ../inputs/input_textures/<input>.jpg outputs/<output> [measurements/<measurement_filename>]
+    ```
     - argv[1]: input JPG image
     - argv[2]: path to + name for the output JPG image. 
         Should be given without the `.jpg` suffix!
