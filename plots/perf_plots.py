@@ -50,10 +50,7 @@ def performance_plot():
         ops = op_counts[opt_ver]
         color = colors[j]
 
-        for i in range(len(x_axis)): 
-            P_n = ops.iloc[i] / cycles.iloc[i]
-            # print(f'for outSize = {int(x_axis[i])}: P_n = {op_count.iloc[i]} / {cycles.iloc[i]} = {P_n}')
-            ax.plot(x_axis[i] , P_n , 'o', markersize=10, markeredgewidth=1, color=color, label=f"{opt_ver}" if i == 0 else None) #'#B55748'
+        ax.plot(x_axis, [ops.iloc[i] / cycles.iloc[i] for i in range(len(x_axis))], color=color, linewidth=2, label=f"{opt_ver}")
 
         # plt.show()
     ax.legend(loc='lower center', bbox_to_anchor=(0.5, 1.05),
@@ -74,10 +71,7 @@ def runtime_plot():
         cycles = measurements[opt_ver]
         color = colors[j]
 
-        for i in range(len(x_axis)): 
-            T_n = cycles.iloc[i]
-            # print(f'for outSize = {int(x_axis[i])}: P_n = {op_count.iloc[i]} / {cycles.iloc[i]} = {P_n}')
-            ax.plot(x_axis[i] , T_n , 'o', markersize=10, markeredgewidth=1, color=color, label=f"{opt_ver}" if i == 0 else None) #'#B55748'
+        ax.plot(x_axis, [cycles.iloc[i] for i in range(len(x_axis))], color=color, linewidth=2, label=f"{opt_ver}")
 
         # plt.show()
     ax.legend(loc='lower center', bbox_to_anchor=(0.5, 1.05),
@@ -96,10 +90,7 @@ def opcount_plot():
         ops = op_counts[opt_ver]
         color = colors[j]
 
-        for i in range(len(x_axis)): 
-            C_n = ops.iloc[i]
-            # print(f'for outSize = {int(x_axis[i])}: P_n = {op_count.iloc[i]} / {cycles.iloc[i]} = {P_n}')
-            ax.plot(x_axis[i] , C_n , 'o', markersize=10, markeredgewidth=1, color=color, label=f"{opt_ver}" if i == 0 else None) #'#B55748'
+        ax.plot(x_axis, [ops.iloc[i] for i in range(len(x_axis))], color=color, linewidth=2, label=f"{opt_ver}")
 
         # plt.show()
     ax.legend(loc='lower center', bbox_to_anchor=(0.5, 1.05),
