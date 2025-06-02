@@ -2,12 +2,16 @@
 CC = gcc
 OPT_LEVEL ?= native      # you can override to, e.g., "skylake-avx512"
 CFLAGS = -std=c99                                        	\
+		 -O3												\
 		 -march=$(OPT_LEVEL)								\
          -flto                                            	\
          -funroll-loops                                  	\
          -fstrict-aliasing                               	\
          -fomit-frame-pointer                            	\
          -ftree-vectorize
+
+# 		 -mavx2												\
+		 -mfma												\
 
 # Source file
 SRC = ../timing/timing.c
