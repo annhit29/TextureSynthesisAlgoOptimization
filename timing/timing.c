@@ -211,40 +211,19 @@ double perf_test_perf(synth_func synth,int *Ia, int inputSize, int outputSize, i
 #ifdef __aarch64__
 double perf_test_vct(synth_func synth, int *Ia, int inputSize, int outputSize, int levels) {
     double cycles = 0.;
-    long num_runs = 1; // 100
-    double multiplier = 1;
     TIMESTAMP start, end;
-
-    // Warm-up phase: we determine a number of executions that allows
-    // the code to be executed for at least CYCLES_REQUIRED cycles.
-    // This helps excluding timing overhead when measuring small runtimes.
-    do {
-        printf("num_runs: %ld, multiplier: %lf, cycles so far: %lf\n", num_runs, multiplier, cycles);
-        num_runs = num_runs * multiplier;
-        start = start_vct();
-        for (size_t i = 0; i < num_runs; i++) {
-            SYNTH_CALL(synth, Ia, inputSize, outputSize, levels); 
-        }
-        end = stop_vct(start);
-
-        cycles = (double)end;
-        multiplier = (CYCLES_REQUIRED) / (cycles);
-
-    } while (multiplier > 2);
-
 
     // Actual performance measurements repeated REP times.
     // We simply store all results and compute medians during post-processing.
-    printf("Run %d x %ld times for measurements...\n", REP, num_runs);
+    printf("Run %d times for measurements...\n", REP);
     double total_cycles = 0;
     for (size_t j = 0; j < REP; j++) {
-
+        printf("Repetition %lu: \n", j);
         start = start_vct();
-        for (size_t i = 0; i < num_runs; ++i) {
-            SYNTH_CALL(synth, Ia, inputSize, outputSize, levels);           
-        }
+        
+        SYNTH_CALL(synth, Ia, inputSize, outputSize, levels);           
         end = stop_vct(start);
-        cycles = ((double)end) / num_runs;
+        cycles = ((double)end);
         total_cycles += cycles;
     }
     total_cycles /= REP;

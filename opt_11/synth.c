@@ -35,6 +35,17 @@ static const int kernel_int[5][5] = {
 //opt_8 change: single reciprocal, a constant for "1/256"
 static const double inv256 = 1.0 / 256.0;
 
+__m256d kernel_vec[5];
+
+void initialize_kernel_vec() {
+    for (int i = 0; i < 5; i++) {
+        kernel_vec[i] = _mm256_set_pd(
+            kernel_int[i][3], kernel_int[i][2],
+            kernel_int[i][1], kernel_int[i][0]);
+    }
+}
+
+
 // relative offsets for the 5×5 lower‐neighborhood (as in Python code)
 const int neigh[][2] = {
     {-2,-2},{-2,-1},{-2, 0},{-2, 1},{-2, 2},
@@ -93,7 +104,10 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
     // actual computation
     for (int L = 1; L < levels; L++) {
         // 1) Blur with scalar replacement across channels
-        for (int i = 0; i < ch; i++) {
+
+        int i = 0;
+        for (; i < 2; i++) {
+            // TOP 2 ROWS --> non-vectorized code
             for (int j = 0; j < cw; j++) {
                 // unroll by CHANNELS then do scalar replacement:
                 //opt_8 change: use int instead of double for sum variables
@@ -129,6 +143,156 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                 #endif 
             }
         }
+        for (; i < ch - 2; i++) {
+            int j = 0;
+            for (; j < 2; j++) {
+                // unroll by CHANNELS then do scalar replacement:
+                //opt_8 change: use int instead of double for sum variables
+                int sum0 = 0, sum1 = 0, sum2 = 0;
+                // 5×5 convolution
+                for (int ki = 0; ki < 5; ki++) {
+                    for (int kj = 0; kj < 5; kj++) {
+                        int ii = (i + ki - 2 + ch) % ch;
+                        int jj = (j + kj - 2 + cw) % cw;
+                        int base = PIXEL_TO_IDX(ii, jj, cw, 0);
+                        //opt_8 change: use the precomputed kernel_int
+                        int kval = kernel_int[ki][kj];
+                        //opt_8: change from double to unsigned char (not even int). sizeof(unsigned char) = 1 byte, so it is ranged from 0 to 255.
+                        //We use `unsigned char` because the input is in 0-255 range => avoid negative values && reduce memory usage (fewer bytes loaded)
+                        unsigned char p0 = current[base];
+                        unsigned char p1 = current[base + 1];
+                        unsigned char p2 = current[base + 2];
+                        sum0 += kval * p0;
+                        sum1 += kval * p1;
+                        sum2 += kval * p2;
+                        #ifdef OPCOUNT
+                            op_count += (2*4) + 4 + (3 * 2); // 4 for PIXEL_TO_IDX
+                        #endif 
+                    }
+                }
+                int out_base = PIXEL_TO_IDX(i, j, cw, 0);
+                //opt_8 change: multiply by the value of "1/256" instead of dividing by "256"
+                blur[out_base] = sum0 * inv256; //remove "+ 0"
+                blur[out_base + 1] = sum1 * inv256;
+                blur[out_base + 2] = sum2 * inv256;
+                #ifdef OPCOUNT
+                    op_count += 4 + 3; // 4 for PIXEL_TO_IDX
+                #endif 
+            }
+            for (; j < cw - 2; j++) {
+                // Middle --> vectorize
+                // TODO
+
+                // unroll by CHANNELS then do scalar replacement:
+                //opt_8 change: use int instead of double for sum variables
+                int sum0 = 0, sum1 = 0, sum2 = 0;
+                // 5×5 convolution
+                for (int ki = 0; ki < 5; ki++) {
+                    for (int kj = 0; kj < 5; kj++) {
+                        int ii = (i + ki - 2 + ch) % ch;
+                        int jj = (j + kj - 2 + cw) % cw;
+                        int base = PIXEL_TO_IDX(ii, jj, cw, 0);
+                        //opt_8 change: use the precomputed kernel_int
+                        int kval = kernel_int[ki][kj];
+                        //opt_8: change from double to unsigned char (not even int). sizeof(unsigned char) = 1 byte, so it is ranged from 0 to 255.
+                        //We use `unsigned char` because the input is in 0-255 range => avoid negative values && reduce memory usage (fewer bytes loaded)
+                        unsigned char p0 = current[base];
+                        unsigned char p1 = current[base + 1];
+                        unsigned char p2 = current[base + 2];
+                        sum0 += kval * p0;
+                        sum1 += kval * p1;
+                        sum2 += kval * p2;
+                        #ifdef OPCOUNT
+                            op_count += (2*4) + 4 + (3 * 2); // 4 for PIXEL_TO_IDX
+                        #endif 
+                    }
+                }
+                int out_base = PIXEL_TO_IDX(i, j, cw, 0);
+                //opt_8 change: multiply by the value of "1/256" instead of dividing by "256"
+                blur[out_base] = sum0 * inv256; //remove "+ 0"
+                blur[out_base + 1] = sum1 * inv256;
+                blur[out_base + 2] = sum2 * inv256;
+                #ifdef OPCOUNT
+                    op_count += 4 + 3; // 4 for PIXEL_TO_IDX
+                #endif
+            }
+            for (; j < cw; j++) {
+                // unroll by CHANNELS then do scalar replacement:
+                //opt_8 change: use int instead of double for sum variables
+                int sum0 = 0, sum1 = 0, sum2 = 0;
+                // 5×5 convolution
+                for (int ki = 0; ki < 5; ki++) {
+                    for (int kj = 0; kj < 5; kj++) {
+                        int ii = (i + ki - 2 + ch) % ch;
+                        int jj = (j + kj - 2 + cw) % cw;
+                        int base = PIXEL_TO_IDX(ii, jj, cw, 0);
+                        //opt_8 change: use the precomputed kernel_int
+                        int kval = kernel_int[ki][kj];
+                        //opt_8: change from double to unsigned char (not even int). sizeof(unsigned char) = 1 byte, so it is ranged from 0 to 255.
+                        //We use `unsigned char` because the input is in 0-255 range => avoid negative values && reduce memory usage (fewer bytes loaded)
+                        unsigned char p0 = current[base];
+                        unsigned char p1 = current[base + 1];
+                        unsigned char p2 = current[base + 2];
+                        sum0 += kval * p0;
+                        sum1 += kval * p1;
+                        sum2 += kval * p2;
+                        #ifdef OPCOUNT
+                            op_count += (2*4) + 4 + (3 * 2); // 4 for PIXEL_TO_IDX
+                        #endif 
+                    }
+                }
+                int out_base = PIXEL_TO_IDX(i, j, cw, 0);
+                //opt_8 change: multiply by the value of "1/256" instead of dividing by "256"
+                blur[out_base] = sum0 * inv256; //remove "+ 0"
+                blur[out_base + 1] = sum1 * inv256;
+                blur[out_base + 2] = sum2 * inv256;
+                #ifdef OPCOUNT
+                    op_count += 4 + 3; // 4 for PIXEL_TO_IDX
+                #endif 
+            }
+        }
+
+        for (; i < ch; i++) {
+                        for (int j = 0; j < cw; j++) {
+                // unroll by CHANNELS then do scalar replacement:
+                //opt_8 change: use int instead of double for sum variables
+                int sum0 = 0, sum1 = 0, sum2 = 0;
+                // 5×5 convolution
+                for (int ki = 0; ki < 5; ki++) {
+                    for (int kj = 0; kj < 5; kj++) {
+                        int ii = (i + ki - 2 + ch) % ch;
+                        int jj = (j + kj - 2 + cw) % cw;
+                        int base = PIXEL_TO_IDX(ii, jj, cw, 0);
+                        //opt_8 change: use the precomputed kernel_int
+                        int kval = kernel_int[ki][kj];
+                        //opt_8: change from double to unsigned char (not even int). sizeof(unsigned char) = 1 byte, so it is ranged from 0 to 255.
+                        //We use `unsigned char` because the input is in 0-255 range => avoid negative values && reduce memory usage (fewer bytes loaded)
+                        unsigned char p0 = current[base];
+                        unsigned char p1 = current[base + 1];
+                        unsigned char p2 = current[base + 2];
+                        sum0 += kval * p0;
+                        sum1 += kval * p1;
+                        sum2 += kval * p2;
+                        #ifdef OPCOUNT
+                            op_count += (2*4) + 4 + (3 * 2); // 4 for PIXEL_TO_IDX
+                        #endif 
+                    }
+                }
+                int out_base = PIXEL_TO_IDX(i, j, cw, 0);
+                //opt_8 change: multiply by the value of "1/256" instead of dividing by "256"
+                blur[out_base] = sum0 * inv256; //remove "+ 0"
+                blur[out_base + 1] = sum1 * inv256;
+                blur[out_base + 2] = sum2 * inv256;
+                #ifdef OPCOUNT
+                    op_count += 4 + 3; // 4 for PIXEL_TO_IDX
+                #endif 
+            }
+
+        }
+
+
+
+        // ---------------------------------------------------------------
         // 2) Downsample with scalar replacement
         int nw = cw >> 1, nh = ch >> 1;
         #ifdef OPCOUNT

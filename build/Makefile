@@ -1,13 +1,17 @@
 # Compiler and flags
-CC = gcc
+CC ?= gcc
 OPT_LEVEL ?= native      # you can override to, e.g., "skylake-avx512"
 CFLAGS = -std=c99                                        	\
+		 -O3												\
 		 -march=$(OPT_LEVEL)								\
          -flto                                            	\
          -funroll-loops                                  	\
          -fstrict-aliasing                               	\
          -fomit-frame-pointer                            	\
          -ftree-vectorize
+
+# 		 -mavx2												\
+		 -mfma												\
 
 # Source file
 SRC = ../timing/timing.c
@@ -114,6 +118,9 @@ run_output: timing_$(OPT)
 run_opcount: opcount_$(OPT)
 	@echo "Running: ./opcount_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)"
 	./opcount_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)
+
+compiler_ver: 
+	$(CC) --version
 
 # Clean all binaries
 clean:
