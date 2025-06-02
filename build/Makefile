@@ -1,5 +1,5 @@
 # Compiler and flags
-CC = gcc
+CC ?= gcc
 OPT_LEVEL ?= native      # you can override to, e.g., "skylake-avx512"
 CFLAGS = -std=c99                                        	\
 		 -O3												\
@@ -118,6 +118,9 @@ run_output: timing_$(OPT)
 run_opcount: opcount_$(OPT)
 	@echo "Running: ./opcount_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)"
 	./opcount_$(OPT) $(INPUT_PATH) $(OUTPUT_PATH) $(RESULT_PATH)
+
+compiler_ver: 
+	$(CC) --version
 
 # Clean all binaries
 clean:
