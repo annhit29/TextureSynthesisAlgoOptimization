@@ -35,32 +35,46 @@
 
 #ifdef OPT_0
     #include "../opt_0/synth.c"
+    #define OPT_VER "opt_0"
 #elif OPT_1
     #include "../opt_1/synth.c"
+    #define OPT_VER "opt_1"  
 #elif OPT_2
     #include "../opt_2/synth.c"
+    #define OPT_VER "opt_2"
 #elif OPT_3
     #include "../opt_3/synth.c"
+    #define OPT_VER "opt_3"
 #elif OPT_4
     #include "../opt_4/synth.c"
+    #define OPT_VER "opt_4"
 #elif OPT_5
     #include "../opt_5/synth.c"
+    #define OPT_VER "opt_5"
 #elif OPT_6A
     #include "../opt_6a/synth.c"
+    #define OPT_VER "opt_6a"
 #elif OPT_6B
     #include "../opt_6b/synth.c"
+    #define OPT_VER "opt_6b"
 #elif OPT_7
     #include "../opt_7/synth.c"
+    #define OPT_VER "opt_7"
 #elif OPT_8
     #include "../opt_8/synth.c"
+    #define OPT_VER "opt_8"
 #elif OPT_9
     #include "../opt_9/synth.c"
+    #define OPT_VER "opt_9"
 #elif OPT_10
     #include "../opt_10/synth.c"
+    #define OPT_VER "opt_10"
 #elif OPT_11
     #include "../opt_11/synth.c"
+    #define OPT_VER "opt_11"
 #else
     #include "../baseline/synth.c"
+    #define OPT_VER "baseline"
 #endif
 
 // #define DEBUG
@@ -238,10 +252,12 @@ void measurements(int *Ia, FILE *file) {
 //for Linux x86_64:
 // #ifdef USE_PERF // use the flag -DUSE_PERF to switch between tsc and perf_event_open
 #ifdef HAVE_PERF
-    fprintf(file, "perf_cycles");
+    // fprintf(file, "perf_cycles");
+    fprintf(file, OPT_VER);
     double (*tester)(synth_func,int*,int,int,int,int) = perf_test_perf;
 #else // for non-Linux x86_64:
-    fprintf(file, "tsc_x86");
+    // fprintf(file, "tsc_x86");
+    fprintf(file, OPT_VER);
     double (*tester)(synth_func,int*,int,int,int,int) = perf_test_tsc;
 #endif
 
@@ -359,7 +375,8 @@ int main(int argc, char **argv) {
         fprintf(file, ", %d", output_sizes[i]);
     }
     fprintf(file, "\n");
-    fprintf(file, "Op Count"); 
+    // fprintf(file, "Op Count"); 
+    fprintf(file, OPT_VER); 
     #endif
     
 
@@ -374,11 +391,11 @@ int main(int argc, char **argv) {
         #endif
 
 
-#ifdef OPT_5_PLUS
+        #ifdef OPT_5_PLUS
         int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, LEVELS);
-#else
+        #else
         int *out = texture_synthesis(Ia, INPUT_SIZE, output_size, CHANNELS, LEVELS);
-#endif
+        #endif
 
         // Convert to unsigned char and write jpg
         unsigned char *out8 = malloc(output_size*output_size*CHANNELS);
