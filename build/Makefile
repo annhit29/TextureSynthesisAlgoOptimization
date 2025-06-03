@@ -102,11 +102,11 @@ opcount_opt_7: $(SRC) ../opt_7/synth.c
 opcount_opt_8: $(SRC) ../opt_8/synth.c
 	$(CC) $(CFLAGS) -DOPT_8 -DOPCOUNT -o $@ $(SRC) -lm
 
-opcount_opt_9: 
-	echo TODO: $@
-
-opcount_opt_11: 
-	echo TODO: $@
+opcount_opt_9: $(SRC) ../opt_9/synth.c
+	$(CC) $(CFLAGS) -DOPT_9 -DOPCOUNT -o $@ $(SRC) -lm
+	
+opcount_opt_11: $(SRC) ../opt_11/synth.c
+	$(CC) $(CFLAGS) -DOPT_11 -DOPCOUNT -o $@ $(SRC) -lm
 
 # Run a compiled binary (e.g., `make run OPT=opt_2`)
 run: timing_$(OPT)
