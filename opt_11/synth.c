@@ -35,14 +35,29 @@ static const int kernel_int[5][5] = {
 //opt_8 change: single reciprocal, a constant for "1/256"
 static const double inv256 = 1.0 / 256.0;
 
-__m256d kernel_vec[5];
+__m256i kernel_vec[10];
+__m256d inv256_vec; 
 
 void initialize_kernel_vec() {
+    int kernel_ext[5][16]; 
     for (int i = 0; i < 5; i++) {
-        kernel_vec[i] = _mm256_set_pd(
-            kernel_int[i][3], kernel_int[i][2],
-            kernel_int[i][1], kernel_int[i][0]);
+        for (int j = 0; j < 5; j++) {
+            kernel_ext[i][j*3]   = kernel_int[i][j]; 
+            kernel_ext[i][j*3+1] = kernel_int[i][j]; 
+            kernel_ext[i][j*3+2] = kernel_int[i][j]; 
+        }
+        kernel_ext[i][15] = 0; 
     }
+
+    for (int i = 0; i < 5; i++) {
+        kernel_vec[2*i]   = _mm256_set_epi32(kernel_ext[i][7], kernel_ext[i][6], kernel_ext[i][5], kernel_ext[i][4], kernel_ext[i][3], kernel_ext[i][2], kernel_ext[i][1], kernel_ext[i][0]);
+        kernel_vec[2*i+1] = _mm256_set_epi32(kernel_ext[i][15], kernel_ext[i][14], kernel_ext[i][13], kernel_ext[i][12], kernel_ext[i][11], kernel_ext[i][10], kernel_ext[i][9], kernel_ext[i][8]);
+
+        // kernel_vec[2*i] = _mm256_load_epi32(kernel_ptr + 16*i); 
+        // kernel_vec[2*i+1] = _mm256_load_epi32(kernel_ptr + 16*i +8);
+    }
+
+    inv256_vec = _mm256_set1_pd(inv256); 
 }
 
 
@@ -179,6 +194,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                     op_count += 4 + 3; // 4 for PIXEL_TO_IDX
                 #endif 
             }
+            // VECTORIZATION --------------------------------------------
             for (; j < cw - 2; j++) {
                 // Middle --> vectorize
                 // TODO
@@ -186,27 +202,101 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                 // unroll by CHANNELS then do scalar replacement:
                 //opt_8 change: use int instead of double for sum variables
                 int sum0 = 0, sum1 = 0, sum2 = 0;
+                __m256i sum0_vec = _mm256_setzero_si256();
+                __m256i sum1_vec = _mm256_setzero_si256(); 
                 // 5×5 convolution
                 for (int ki = 0; ki < 5; ki++) {
-                    for (int kj = 0; kj < 5; kj++) {
-                        int ii = (i + ki - 2 + ch) % ch;
-                        int jj = (j + kj - 2 + cw) % cw;
-                        int base = PIXEL_TO_IDX(ii, jj, cw, 0);
-                        //opt_8 change: use the precomputed kernel_int
-                        int kval = kernel_int[ki][kj];
-                        //opt_8: change from double to unsigned char (not even int). sizeof(unsigned char) = 1 byte, so it is ranged from 0 to 255.
-                        //We use `unsigned char` because the input is in 0-255 range => avoid negative values && reduce memory usage (fewer bytes loaded)
-                        unsigned char p0 = current[base];
-                        unsigned char p1 = current[base + 1];
-                        unsigned char p2 = current[base + 2];
-                        sum0 += kval * p0;
-                        sum1 += kval * p1;
-                        sum2 += kval * p2;
-                        #ifdef OPCOUNT
-                            op_count += (2*4) + 4 + (3 * 2); // 4 for PIXEL_TO_IDX
-                        #endif 
-                    }
+                    int ii = (i + ki - 2 + ch) % ch;
+
+                    int jj_0 = (j - 2 + cw) % cw;
+                    int jj_1 = (j - 1 + cw) % cw;
+                    int jj_2 = (j + 0 + cw) % cw;
+                    int jj_3 = (j + 1 + cw) % cw;
+                    int jj_4 = (j + 2 + cw) % cw;
+
+                    int base_0 = PIXEL_TO_IDX(ii, jj_0, cw, 0);
+                    int base_1 = PIXEL_TO_IDX(ii, jj_1, cw, 0);
+                    int base_2 = PIXEL_TO_IDX(ii, jj_2, cw, 0);
+                    int base_3 = PIXEL_TO_IDX(ii, jj_3, cw, 0);
+                    int base_4 = PIXEL_TO_IDX(ii, jj_4, cw, 0);
+
+                    int kval_0 = kernel_int[ki][0];
+                    int kval_1 = kernel_int[ki][1];
+                    int kval_2 = kernel_int[ki][2];
+                    int kval_3 = kernel_int[ki][3];
+                    int kval_4 = kernel_int[ki][4];
+                    __m256i kval_vec0 = kernel_vec[2*ki]; 
+                    __m256i kval_vec1 = kernel_vec[2*ki+1]; 
+                    
+                    
+                    // vec1
+                    __m256i vec0 = _mm256_load_si256((__m256i*) &current[base_0]); 
+                    unsigned char p0_0 = current[base_0];
+                    unsigned char p1_0 = current[base_0 + 1];
+                    unsigned char p2_0 = current[base_0 + 2];
+                    unsigned char p0_1 = current[base_1];
+                    unsigned char p1_1 = current[base_1 + 1];
+                    unsigned char p2_1 = current[base_1 + 2];
+                    unsigned char p0_2 = current[base_2];
+                    unsigned char p1_2 = current[base_2 + 1];
+                    // vec2
+                    __m256i vec1 = _mm256_load_si256((__m256i*) &current[base_0 + 8]); 
+                    unsigned char p2_2 = current[base_2 + 2];
+                    unsigned char p0_3 = current[base_3];
+                    unsigned char p1_3 = current[base_3 + 1];
+                    unsigned char p2_3 = current[base_3 + 2];
+                    unsigned char p0_4 = current[base_4];
+                    unsigned char p1_4 = current[base_4 + 1];
+                    unsigned char p2_4 = current[base_4 + 2];
+                    // unused elem 
+
+                    // vec1
+                    sum0_vec = _mm256_add_epi32(_mm256_mul_epi32(vec0, kval_vec0), sum0_vec); 
+                    sum0 += kval_0 * p0_0;
+                    sum1 += kval_0 * p1_0;
+                    sum2 += kval_0 * p2_0;
+                    sum0 += kval_1 * p0_1;
+                    sum1 += kval_1 * p1_1;
+                    sum2 += kval_1 * p2_1;
+                    sum0 += kval_2 * p0_2;
+                    sum1 += kval_2 * p1_2;
+                    // vec2
+                    sum0_vec = _mm256_add_epi32(_mm256_mul_epi32(vec1, kval_vec1), sum1_vec); 
+                    sum2 += kval_2 * p2_2;
+                    sum0 += kval_3 * p0_3;
+                    sum1 += kval_3 * p1_3;
+                    sum2 += kval_3 * p2_3;
+                    sum0 += kval_4 * p0_4;
+                    sum1 += kval_4 * p1_4;
+                    sum2 += kval_4 * p2_4;
+                    // unused elem 
+
+                    #ifdef OPCOUNT
+                        op_count += (2*4) + 4 + (3 * 2); // 4 for PIXEL_TO_IDX
+                    #endif 
+
+                    // for (int kj = 2; kj < 5; kj++) {
+                    //     int ii = (i + ki - 2 + ch) % ch;
+                    //     int jj = (j + kj - 2 + cw) % cw;
+                    //     int base = PIXEL_TO_IDX(ii, jj, cw, 0);
+                    //     //opt_8 change: use the precomputed kernel_int
+                    //     int kval = kernel_int[ki][kj];
+                    //     //opt_8: change from double to unsigned char (not even int). sizeof(unsigned char) = 1 byte, so it is ranged from 0 to 255.
+                    //     //We use `unsigned char` because the input is in 0-255 range => avoid negative values && reduce memory usage (fewer bytes loaded)
+                    //     unsigned char p0 = current[base];
+                    //     unsigned char p1 = current[base + 1];
+                    //     unsigned char p2 = current[base + 2];
+                    //     sum0 += kval * p0;
+                    //     sum1 += kval * p1;
+                    //     sum2 += kval * p2;
+                    //     #ifdef OPCOUNT
+                    //         op_count += (2*4) + 4 + (3 * 2); // 4 for PIXEL_TO_IDX
+                    //     #endif 
+                    // }
                 }
+                // int vector --> 8 elements, double vector --> 4 elements --> MISMATCH!!!
+                __m256d sum0_inv = _mm256_mul_pd((sum0_vec), inv256_vec); 
+                __m256d sum1_inv = _mm256_mul_pd((sum1_vec), inv256_vec); 
                 int out_base = PIXEL_TO_IDX(i, j, cw, 0);
                 //opt_8 change: multiply by the value of "1/256" instead of dividing by "256"
                 blur[out_base] = sum0 * inv256; //remove "+ 0"
@@ -216,6 +306,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                     op_count += 4 + 3; // 4 for PIXEL_TO_IDX
                 #endif
             }
+            // VECTORIZATION END ----------------------------------------
             for (; j < cw; j++) {
                 // unroll by CHANNELS then do scalar replacement:
                 //opt_8 change: use int instead of double for sum variables
@@ -404,6 +495,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
     // precompute offsets for upper neighborhood
     precompute_offsets();
+    initialize_kernel_vec(); 
     
     // 1) init white noise of size outputSize
     // int *Is = alloc_int_buf(outputSize, outputSize);
