@@ -9,6 +9,7 @@ CFLAGS = -std=c99                                        	\
          -fstrict-aliasing                               	\
          -fomit-frame-pointer                            	\
          -ftree-vectorize
+# HWs: -O3 -march=skylake -fno-tree-vectorize -ffp-contract=off
 
 # 		 -mavx2												\
 		 -mfma												\
