@@ -111,6 +111,9 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
         // 1) Blur with scalar replacement across channels
         int offset = cw * cw; // size of 1 channel in current level
         int offset2 = offset * 2; // size of 2 channels in current level
+        #ifdef OPCOUNT
+            op_count += 2;
+        #endif
 
         // Upper and lower edges are handled separately
         for (int i = 0; i < ch; i++) {
@@ -619,7 +622,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                         double C = _mm_cvtsd_f64(sum_final);
                         #ifdef OPCOUNT
                             op_count += 1 * 4; // for _mm256_hadd_pd()
-                            op_count += 4 * 2; // for _mm256_extractf128_pd() and _mm_add_pd()
+                            op_count += 2 * 2; // for _mm256_extractf128_pd() and _mm_add_pd()
                             op_count += 1; // for C = _mm_cvtsd_f64()
                         #endif
                         // -----------------------------------------------------
