@@ -13,9 +13,9 @@ OPTS = ['baseline',
         'opt_5', 
         'opt_6a', 
         'opt_7', 
-        'opt_8'#, 
-        # 'opt_9', 
-        # 'opt_11'
+        'opt_8', 
+        'opt_9', 
+        'opt_11'
         ]
 
 MEAS_DIR = Path("measurements")
@@ -30,7 +30,7 @@ def combine_timings():
     filenames_timing = [(PROJECT_DIR / opt / MEAS_DIR / csv_name_timing) for opt in OPTS]
     # print("filenames_timing\n", filenames_timing)
     combined_timing_csv = pd.concat( [ pd.read_csv(f) for f in filenames_timing ] )
-    combined_timing_csv.to_csv(MEAS_DIR / combined_csv_name_timing, index=False)
+    combined_timing_csv.to_csv(DIR / combined_csv_name_timing, index=False)
 
 
 def combine_opcounts(): 
@@ -41,6 +41,6 @@ def combine_opcounts():
     combined_opcount_csv = pd.concat( [ pd.read_csv(f) for f in filenames_opcount ] )
     combined_opcount_csv.to_csv(DIR / combined_csv_name_opcount, index=False)
 
-# combine_timings()
+combine_timings()
 combine_opcounts()
 

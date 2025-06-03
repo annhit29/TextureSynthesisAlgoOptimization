@@ -3,19 +3,61 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from pathlib import Path
 import matplotlib.colors as mcolors
+import argparse
+import numpy as np
+
+
+parser = argparse.ArgumentParser()
+
+parser.add_argument("csv_name")
+parser.add_argument("plot_name")
+parser.add_argument("opts", nargs='*')
+
+parser.add_argument("--perf_min",required=False)
+parser.add_argument("--cost_min",required=False)
+parser.add_argument("--runt_min",required=False)
+parser.add_argument("--perf_max",required=False)
+parser.add_argument("--cost_max",required=False)
+parser.add_argument("--runt_max",required=False)
+
+args = parser.parse_args()
+
+# print(args.csv_name)
+# print(args.plot_name)
+# print(args.opts)
+# print(args.perf_max)
+# print(args.cost_max)
+# print(args.runt_max)
+# print(args.perf_min)
+# print(args.cost_min)
+# print(args.runt_min)
 
 
 # csv_name = "measurements.csv"
 dir = Path(".") 
 # csv_name = "runtime_measurements.csv"
 # plot_name = "performance_plot"
-csv_name = sys.argv[1]
-plot_name = sys.argv[2]
+csv_name = args.csv_name
+plot_name = args.plot_name
 timing_csv = f'{csv_name}.csv'
 opcount_csv = f'{csv_name}_opCount.csv'
 
+perf_min = args.perf_min
+cost_min = args.cost_min
+runt_min = args.runt_min
+perf_max = args.perf_max
+cost_max = args.cost_max
+runt_max = args.runt_max
+
+
+
+colors = list(mcolors.TABLEAU_COLORS.keys())
+colors.append('#246841') 
+colors.append('#654321')
+# colors = ['#ED9172','#388C73','#A3692F','#9266E0','#DBA848','#84B386','#C95751','#68703D','#96518E','#C95751','#434966','#A4B058']
+
 # select optimizations
-opt_selection = ['baseline' if arg == -1 or arg == 'baseline' or arg == 'b' else f'opt_{arg}' for arg in sys.argv[3:]]
+opt_selection = ['baseline' if arg == -1 or arg == 'baseline' or arg == 'b' else f'opt_{arg}' for arg in args.opts]
 
 
 # Cycle measurements
@@ -48,7 +90,11 @@ def performance_plot():
     fig, ax = plt.subplots() #figsize=(5,2.5))
     ax.set_xlabel('output size')
     ax.set_ylabel('Performance [ops / cycle]')
-    colors = list(mcolors.TABLEAU_COLORS.keys())
+    if perf_max: 
+        if perf_min: 
+            ax.set_ylim(np.float64(perf_min),np.float64(perf_max))
+        else:
+            ax.set_ylim(np.float64(0.0),np.float64(perf_max))
 
     for j, opt_ver in enumerate(list(measurements.columns)):
         cycles = measurements[opt_ver]
@@ -72,7 +118,11 @@ def runtime_plot():
     fig, ax = plt.subplots() #figsize=(5,2.5))
     ax.set_xlabel('output size')
     ax.set_ylabel('Runtime [cylces]')
-    colors = list(mcolors.TABLEAU_COLORS.keys())
+    if runt_max: 
+        if runt_min: 
+            ax.set_ylim(np.float64(runt_min),np.float64(runt_max))
+        else:
+            ax.set_ylim(np.float64(0.0),np.float64(runt_max))
 
     for j, opt_ver in enumerate(list(measurements.columns)):
         cycles = measurements[opt_ver]
@@ -93,7 +143,11 @@ def opcount_plot():
     fig, ax = plt.subplots() #figsize=(5,2.5))
     ax.set_xlabel('output size')
     ax.set_ylabel('Number of Operations')
-    colors = list(mcolors.TABLEAU_COLORS.keys())
+    if cost_max: 
+        if cost_min: 
+            ax.set_ylim(np.float64(cost_min),np.float64(cost_max))
+        else:
+            ax.set_ylim(np.float64(0.0),np.float64(cost_max))
 
     for j, opt_ver in enumerate(list(measurements.columns)):
         ops = op_counts[opt_ver]
@@ -114,7 +168,11 @@ def performance_development():
     fig, ax = plt.subplots() #figsize=(5,2.5))
     ax.set_xlabel('Optimization Version')
     ax.set_ylabel('Performance [ops / cycle]')
-    colors = list(mcolors.TABLEAU_COLORS.keys())
+    if perf_max: 
+        if perf_min: 
+            ax.set_ylim(np.float64(perf_min),np.float64(perf_max))
+        else:
+            ax.set_ylim(np.float64(0.0),np.float64(perf_max))
 
     x_axis = list(measurements.columns)
 
@@ -138,7 +196,11 @@ def runtime_development():
     fig, ax = plt.subplots() #figsize=(5,2.5))
     ax.set_xlabel('Optimization Version')
     ax.set_ylabel('Runtime [cycles]')
-    colors = list(mcolors.TABLEAU_COLORS.keys())
+    if runt_max: 
+        if runt_min: 
+            ax.set_ylim(np.float64(runt_min),np.float64(runt_max))
+        else:
+            ax.set_ylim(np.float64(0.0),np.float64(runt_max))
 
     x_axis = list(measurements.columns)
 
@@ -164,7 +226,11 @@ def cost_development():
     fig, ax = plt.subplots() #figsize=(5,2.5))
     ax.set_xlabel('Optimization Version')
     ax.set_ylabel('Number of Operations')
-    colors = list(mcolors.TABLEAU_COLORS.keys())
+    if cost_max: 
+        if cost_min: 
+            ax.set_ylim(np.float64(cost_min),np.float64(cost_max))
+        else:
+            ax.set_ylim(np.float64(0.0),np.float64(cost_max))
 
     x_axis = list(measurements.columns)
 
@@ -194,13 +260,14 @@ def along_opts():
     cost_development()
 
 
-
 along_sizes()
 
 if len(opt_selection) == 0: 
     along_opts()
+# along_opts()
 
 # Call from the directory where you want the plots. 
-# python3 path_to/timing/perf_plots.py csv_name plot_name
-# argv[1] - csv_name: base of CSV filenames (result.csv, result_opCount.csv ==> argv[1] := result)
-# argv[2] - plot_name: base of plot filenames (argv[2]==plot ==> plot_performance.png, plot_runtimes.png, plot_cost.png)
+# > python3 path_to/timing/perf_plots.py csv_name plot_name optX optY ... --perf_lim p --cost_lim c runt_lim r
+
+# csv_name: base of CSV filenames (result.csv, result_opCount.csv ==> argv[1] := result)
+# plot_name: base of plot filenames (argv[2]==plot ==> plot_performance.png, plot_runtimes.png, plot_cost.png)
