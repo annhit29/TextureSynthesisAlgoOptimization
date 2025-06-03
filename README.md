@@ -99,3 +99,81 @@ git stash
 git pull origin timing
 git stash pop
 ```
+
+
+
+# Plots
+
+## Merge results
+Use **merge_csv.py** for merging the measurement results across optimizations.  
+Call from `team_66/plots/experiment_subdir` where *experiment_subdir* is the directory for this experiment where you want the plots. 
+```
+python3 ../merge_csv.py <RESULT_NAME> <COMBINED_NAME>
+```
+This will  
+- find all files `<OPT>/measurements/<RESULT_NAME>.csv` and combine them into a new CSV `<COMBINED_NAME>.csv` in *experiment_subdir*
+- find all files `<OPT>/measurements/<RESULT_NAME>_opCount.csv` and combine them into a new CSV `<COMBINED_NAME>_opCount.csv` in *experiment_subdir*
+
+## Plot results
+Use *perf_plots.py*.  
+Call from `team_66/plots/experiment_subdir` where *experiment_subdir* is the directory for this experiment where you want the plots. 
+
+There are currently 6 types of plots available: 
+- **Performance**
+    - ***Performance Plot:***  
+    x-axis: Output Size (96, ..., 256)  
+    y-axis: Performance [ops / cycle]
+    - ***Performance Development:***
+    x-axis: Optimization Versions (baseline, opt_0, ...)
+    y-axis: Performance [ops / cycle]
+- **Cost (Op Count):**
+    - ***Cost Plot:***  
+    x-axis: Output Size (96, ..., 256)  
+    y-axis: Cost [ops]
+    - ***Cost Development:***
+    x-axis: Optimization Versions (baseline, opt_0, ...)
+    y-axis: Cost [ops]
+- **Runtime:**
+    - ***Runtime Plot:***  
+    x-axis: Output Size (96, ..., 256)  
+    y-axis: Runtime [cycles]
+    - ***Runtime Development:***
+    x-axis: Optimization Versions (baseline, opt_0, ...)
+    y-axis: Runtime [cycles]
+
+
+Run: 
+
+
+With minimal arguments: 
+```
+python3 ../perf_plots.py <csv_name> <plot_name> 
+```
+
+With all arguments: 
+```
+python3 ../perf_plots.py <csv_name> <plot_name> <optX> <optY> ...  
+        --perf_min p_min --perf_max p_max --cost_min c_min --cost_max c_max runt_min r_min --runt_max r_max
+```
+
+- `<csv_name>`: name stem of combined CSV file (`<COMBINED_NAME>` from above)
+- `<plot_name>`: name stem for the plots that will be produced:  
+    - *`<plot_name>`_cost_development.png*
+    - *`<plot_name>`_cost.png*
+    - *`<plot_name>`_performance_development.png*
+    - *`<plot_name>`_performance.png*
+    - *`<plot_name>`_runtime_development.png*
+    - *`<plot_name>`_runtimes.png*
+- `<optX> <optY> ...`: **Optional.**  Any selection of optimization numbers. Will only include the given optimizations in the plots.  
+    Only the number, i.e., `0` for *opt_0*, `3` for *opt_3*, etc.  
+    For *baseline*: `baseline` or `b` or `-1`
+- The remaining arguments `perf_min`, `perf_max`, `cost_min`, `cost_max`, `runt_min`, `runt_max` are all **optional**.  
+    They can be used to give lower and upper limits for the y-axis in the corresponding plots (e.g., `--perf_max 4.0` sets the y-axis range to (0.0, 4.0))  
+    If max is given but min is not, min is set to 0.0 by default.  
+    If neither flag is given, no defaults. Automatic matplot values are taken.  
+    At the moment min will only be set ***if*** max is set. 
+
+By default, the development plots will only be generated for calls *without* optimization selection given. Can be changed by uncommenting the last line. 
+
+See *team66/plots/plots_presentation.sh* for usage examples. 
+
