@@ -29,7 +29,9 @@ OUTPUT_PATH = ../${OPT}/outputs/${OUTPUT_IMG}
 RESULT_PATH = ../${OPT}/measurements/${RESULT_NAME}
 
 # Default target: build all versions
-all: $(addprefix timing_, $(OPTS)) $(addprefix opcount_, $(OPTS))
+all:  all_timing all_opcount
+all_timing: $(addprefix timing_, $(OPTS))
+all_opcount: $(addprefix opcount_, $(OPTS))
 
 # Individual compilation targets
 timing_baseline: $(SRC) ../baseline/synth.c
@@ -126,4 +128,4 @@ compiler_ver:
 clean:
 	rm -f timing_baseline timing_opt_* opcount_*
 
-.PHONY: all clean run run_output run_opcount
+.PHONY: all clean run run_output run_opcount all_timing all_opcount
