@@ -287,8 +287,8 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                 double sum2 = _mm_cvtsd_f64(sum_final);
                 #ifdef OPCOUNT
                     op_count += 1 * 3 * 4; // for _mm256_hadd_pd()
-                    op_count += 4 * 3 * 2; // for _mm256_castpd256_pd128(), _mm256_extractf128_pd(), 
-                                            // _mm_add_pd(), _mm_cvtsd_f64()
+                    op_count += 2 * 3 * 2; // for  _mm256_extractf128_pd() and _mm_add_pd()
+                    op_count += 1 * 3 * 1; // for _mm_cvtsd_f64()
                 #endif 
 
                 // Separately handle the last column of the convolution
@@ -616,8 +616,8 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                         double C = _mm_cvtsd_f64(sum_final);
                         #ifdef OPCOUNT
                             op_count += 1 * 4; // for _mm256_hadd_pd()
-                            op_count += 4 * 2; // for _mm256_castpd256_pd128(), _mm256_extractf128_pd(),
-                                                // _mm_add_pd(), _mm_cvtsd_f64()
+                            op_count += 4 * 2; // for _mm256_extractf128_pd() and _mm_add_pd()
+                            op_count += 1; // for C = _mm_cvtsd_f64()
                         #endif
                         // -----------------------------------------------------
 
