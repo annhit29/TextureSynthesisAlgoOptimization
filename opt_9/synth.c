@@ -296,7 +296,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                 ii = i - 2;
                 jj = j + kj - 2;
                 #ifdef OPCOUNT
-                    op_count += 3
+                    op_count += 3; 
                 #endif 
                 for (int ki = 0; ki < 5; ki++) {
                     int base = PIXEL_TO_IDX(ii, jj, cw);
@@ -389,6 +389,9 @@ static int build_neighborhood(
     // upper level neighbors
     int x_half_real = x / 2;
     int y_half_real = y / 2;
+    #ifdef OPCOUNT
+        op_count += 2;
+    #endif
     if (L < levels-1) {
         int h2 = heights[L+1], w2 = widths[L+1];
         int w_up_real = widths[L+1];
@@ -628,7 +631,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                             int d2 = pNa[42 + i] - Ns[42 + i];
                             C += d0*d0 + d1*d1 + d2*d2;
                             #ifdef OPCOUNT
-                                op_count += 6;  // without index calc
+                                op_count += 3 + 6;  // without index calc
                             #endif
                         }
                 

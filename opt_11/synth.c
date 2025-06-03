@@ -313,7 +313,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         for (int x = 0; x < H; x++) {
             for (int y = 0; y < Wa; y++) {
                 #ifdef OPCOUNT
-                    op_count += 4; 
+                    op_count += 3; 
                 #endif
                 build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*63]);
             }
@@ -343,6 +343,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
                         double C = 0.0;
                         C_vec = _mm256_setzero_pd();
+                        #ifdef OPCOUNT
+                            op_count += 4; // _mm256_setzero_pd()
+                        #endif
 
                         int i = 0; 
                         for (; i < nNs-3; i+=4) {
@@ -381,7 +384,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                             BrgB = _mm256_sub_pd(BrgB_Na, BrgB_Ns); 
                             C_vec = _mm256_fmadd_pd(BrgB, BrgB, C_vec); 
                             #ifdef OPCOUNT
-                                op_count += 6 * 4; 
+                                op_count += 3 * (4 + (2 * 4)); // sub: 4, fma: 4 x 2
                             #endif
                         }
                         hadd = _mm256_hadd_pd(C_vec, C_vec); // 4 ops
