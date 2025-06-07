@@ -54,6 +54,8 @@ int up_n = 9;
 int pixel_to_idx(int x, int y, int size, int c) {
     #ifdef OPCOUNT
         op_count += 4; 
+        iadd_count += 2; 
+        imul_count += 2; 
     #endif 
     return (x * size + y) * CHANNELS + c;
 }
@@ -80,6 +82,7 @@ void precompute_offsets() {
             up_n_cnt++;
             #ifdef OPCOUNT
                 op_count += 1; 
+                iadd_count += 1; 
             #endif 
         }
     }
@@ -122,6 +125,9 @@ static void gaussian_pyramid(int *image, int size, int channels, int levels, int
                         sum2 += kval * p2;
                         #ifdef OPCOUNT
                             op_count += 4 + 4 + (3 * 2); 
+                            iadd_count += 3 + 3; // for ii and jj
+                            imod_count += 2; // for ii and jj
+                            ffma_count += 3; // sum (x2 for fma)
                         #endif 
                     }
                 }
@@ -135,6 +141,7 @@ static void gaussian_pyramid(int *image, int size, int channels, int levels, int
         int nw = cw / 2, nh = ch / 2;
         #ifdef OPCOUNT
             op_count += 2; 
+            idiv_count += 2; 
         #endif 
         widths[L] = nw;
         heights[L] = nh;
@@ -179,6 +186,10 @@ static int build_neighborhood(
         pixels[count*3+2] = G[L][base+2];
         #ifdef OPCOUNT
             op_count += (2*3) + (3*3); 
+            iadd_count += 2*2 + 3*2; // 2 for xi,yj, 1 for pixels-idx 
+            imod_count += 2; // 1 for xi,yj
+            imul_count += 3; // pixels-idx
+
         #endif
         
         count++;
@@ -196,6 +207,10 @@ static int build_neighborhood(
             pixels[count*3+2] = G[L+1][base+2];
             #ifdef OPCOUNT
                 op_count += (2*4) + (3*4); 
+                    idiv_count += 2; 
+                    iadd_count += 4 + (3*3); 
+                    imod_count += 2; 
+                    imul_count += 3; 
             #endif
 
             count++;
@@ -218,6 +233,8 @@ static double match_neighborhood(const int *Na, const int *Ns, int n
         C += d0*d0 + d1*d1 + d2*d2;
         #ifdef OPCOUNT
             op_count += 3 + 6; // without index calc
+            fadd_count += 3; 
+            ffma_count += 3; // x2 for fma
         #endif
     }
     return C;
@@ -244,6 +261,7 @@ static void find_best_match(
             double C = match_neighborhood(&Na[(x*H+y)*21*3], Ns, nNs);
             #ifdef OPCOUNT
                 op_count += 1; // comparison
+                fcmp_count += 1; 
             #endif
             if (C < bestC) {
                 bestC = C;
@@ -262,6 +280,8 @@ static void precompute_Na_neighborhood(int **Ga, int *Na, int *wa, int *ha, int 
         for (int y = 0; y < W; y++) {
             #ifdef OPCOUNT
                 op_count += 4; 
+                iadd_count += 1; 
+                imul_count += 3; 
             #endif
             build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*21*3]);
         }
@@ -288,6 +308,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, i
     for (int i = 0; i < levels; i++) {
         #ifdef OPCOUNT
             op_count += 2+2; 
+            ishf_count += 2 + 2; 
         #endif
         Ga[i] = alloc_int_buf(i==0? size : size >> i, i==0? size : size >> i, channels);
         Gs[i] = alloc_int_buf(outputSize >> i, outputSize >> i, channels);
@@ -369,7 +390,8 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, i
                 Gs[L][dst_base + 1] = r1;
                 Gs[L][dst_base + 2] = r2;
                 #ifdef OPCOUNT
-                    op_count += 6; // comparison
+                    op_count += 6; 
+                    iadd_count += 6;
                 #endif
             }
         }
