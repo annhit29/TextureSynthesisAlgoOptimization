@@ -11,9 +11,7 @@ echo "--------------------------------------------------------------------------
 for opt in {baseline,opt_{0,1,2,3,4,5,6a,7,8,9,11}}; do
     echo "------------------------------------------------------------------------------------------------------------------"
     echo "$(date)"
-	# echo "make run OPT=$opt CC=$compiler"
-    # make run OPT=$opt CC=$compiler
-	echo "make run_output OPT=$opt CC=$compiler" OUTPUT_IMG=output_O0_clang
-    make run_output OPT=$opt CC=$compiler OUTPUT_IMG=output_O0_clang
+	echo "make run OPT=$opt CC=$compiler"
+    make run OPT=$opt CC=$compiler
 done
 
