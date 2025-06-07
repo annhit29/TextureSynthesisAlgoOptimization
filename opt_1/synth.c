@@ -210,7 +210,7 @@ static double match_neighborhood(const int *Na, const int *Ns, int n, int channe
             C += d*d;
             #ifdef OPCOUNT
                 op_count += 1 + 2; // without index calc
-                iadd_count += 1; 
+                fadd_count += 1; 
                 ffma_count += 1; // x2 for fma
             #endif
         }
