@@ -5,4 +5,5 @@ measurements/
 Wei-En_tests/
 build/*
 !build/Makefile
+!build/*.sh
 plots/test/

@@ -189,7 +189,7 @@ def performance_development():
     plot_path = dir / f'{plot_name}_performance_development.png'
     fig.savefig(plot_path, bbox_inches='tight')
     plt.close(fig)
-    print(f'Saved opcount plot to: {plot_path}')
+    print(f'Saved performance development plot to: {plot_path}')
 
 
 def runtime_development():
@@ -220,7 +220,7 @@ def runtime_development():
     plot_path = dir / f'{plot_name}_runtime_development.png'
     fig.savefig(plot_path, bbox_inches='tight')
     plt.close(fig)
-    print(f'Saved opcount plot to: {plot_path}')
+    print(f'Saved runtime development plot to: {plot_path}')
 
 def cost_development(): 
     fig, ax = plt.subplots() #figsize=(5,2.5))
@@ -246,7 +246,7 @@ def cost_development():
     plot_path = dir / f'{plot_name}_cost_development.png'
     fig.savefig(plot_path, bbox_inches='tight')
     plt.close(fig)
-    print(f'Saved opcount plot to: {plot_path}')
+    print(f'Saved cost develompment plot to: {plot_path}')
 
 
 def along_sizes(): 

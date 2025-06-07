@@ -273,7 +273,8 @@ void measurements(int *Ia, FILE *file) {
 
 #ifdef __aarch64__
 void measurements_vct(int *Ia, FILE *file){
-    fprintf(file, "vct_arm");
+    // fprintf(file, "vct_arm");
+    fprintf(file, OPT_VER);
     size_t output_sizes_len = sizeof(output_sizes) / sizeof(int);
     for(size_t o = 0; o < output_sizes_len; o++){
         int outputSize = output_sizes[o];

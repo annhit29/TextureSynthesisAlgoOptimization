@@ -177,3 +177,31 @@ By default, the development plots will only be generated for calls *without* opt
 
 See *team66/plots/plots_presentation.sh* for usage examples. 
 
+
+
+# Using Scripts for measuring, testing & plotting ALL optimizations
+## Time measurements
+In **build:** 
+```
+./run_measurements.sh <compiler>
+```
+where the desired compiler to use can be given as the `compiler` argument  
+(If no compiler is given, it defaults to `gcc` – which for Mac is really ***clang***!)
+
+## Testing
+In **testing:** 
+``` 
+./test_all.sh <output>
+```
+where `output` is the name of the outputs that should be compared to the baseline (output96.jpg, ...), 
+usually 'output'.
+
+## Plotting
+In **plots:** 
+```
+./merge_and_plot.sh <experiment_subdir> <result> <combined>
+```
+where
+- `experiment_subdir` is the name of the subdirectory for the experiment, sth like `<CPU>_<OS>_<compiler>_<timing_fn>`
+- `result` is the name stem of the individual optimization results, usually 'result'
+- `combined` is the name you want for the created combined files
