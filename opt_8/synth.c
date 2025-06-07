@@ -18,6 +18,17 @@
 
 #ifdef OPCOUNT
     unsigned long op_count; 
+
+    unsigned long iadd_count; // integer + and -
+    unsigned long imul_count; 
+    unsigned long idiv_count; 
+    unsigned long imod_count; 
+    unsigned long ishf_count; 
+
+    unsigned long ffma_count;
+    unsigned long fadd_count;
+    unsigned long fmul_count;
+    unsigned long fcmp_count; 
 #endif
 
 #define PIXEL_TO_IDX(x, y, size, c) ((x * size + y) * CHANNELS + c)
