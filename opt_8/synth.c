@@ -81,6 +81,10 @@ void precompute_offsets() {
             up_neigh[up_n_cnt][0] = i;
             up_neigh[up_n_cnt][1] = j;
             up_n_cnt++;
+            #ifdef OPCOUNT
+                op_count += 1; 
+                iadd_count += 1; 
+            #endif 
         }
     }
 }
@@ -126,6 +130,10 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                         sum2 += kval * p2;
                         #ifdef OPCOUNT
                             op_count += (2*4) + 4 + (3 * 2); // 4 for PIXEL_TO_IDX
+                            iadd_count += 3 + 3 + 2; // for ii and jj, 
+                            imul_count += 2; // PIXEL_TO_IDX
+                            imod_count += 2; // for ii and jj
+                            ffma_count += 3; // sum (x2 for fma)
                         #endif 
                     }
                 }
@@ -136,6 +144,9 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                 blur[out_base + 2] = sum2 * inv256;
                 #ifdef OPCOUNT
                     op_count += 4 + 3; // 4 for PIXEL_TO_IDX
+                    iadd_count += 2; 
+                    imul_count += 2; 
+                    fmul_count += 3; 
                 #endif 
             }
         }
@@ -143,6 +154,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
         int nw = cw >> 1, nh = ch >> 1;
         #ifdef OPCOUNT
             op_count += 2; 
+            idiv_count += 2; 
         #endif 
         widths[L] = nw;
         heights[L] = nh;
@@ -160,6 +172,8 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                 down[dst_base + 2] = (int)b2;
                 #ifdef OPCOUNT
                     op_count += 2 * 4; // 4 for PIXEL_TO_IDX
+                    iadd_count += 2*2; 
+                    imul_count += 2*2; 
                 #endif 
             }
         }
@@ -191,7 +205,10 @@ static int build_neighborhood(
         pixels[triple_count+1] = G[L][base+1];
         pixels[triple_count+2] = G[L][base+2];
         #ifdef OPCOUNT
-            op_count += (2*3) + (2*2) + 4; // 4 for PIXEL_TO_IDX 
+            op_count += 1 + (2*3) + (2*2) + 4; // 4 for PIXEL_TO_IDX 
+            iadd_count += 2*2 + 2 + 2*2; 
+            imod_count += 2; // 1 for xi,yj
+            imul_count += 2 + 1; 
         #endif
         
         count++;
@@ -209,7 +226,11 @@ static int build_neighborhood(
             pixels[triple_count+1] = G[L+1][base+1];
             pixels[triple_count+2] = G[L+1][base+2];
             #ifdef OPCOUNT
-                op_count += (2*4) + (2*2) + 4; // 4 for PIXEL_TO_IDX 
+                op_count += (2*4) + 4 + 1 + (1 + 2*3); // 4 for PIXEL_TO_IDX 
+                idiv_count += 2; 
+                iadd_count += 4 + 2 + (1 + 2*3); 
+                imod_count += 2; 
+                imul_count += 2 + 1; 
             #endif
 
             count++;
@@ -245,6 +266,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         osz >>= 1; 
         #ifdef OPCOUNT
             op_count += 2; 
+            ishf_count += 2; 
         #endif
     }
 
@@ -317,7 +339,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         for (int x = 0; x < H; x++) {
             for (int y = 0; y < Wa; y++) {
                 #ifdef OPCOUNT
-                    op_count += 4; 
+                    op_count += 3; 
+                    iadd_count += 1; 
+                    imul_count += 2; 
                 #endif
                 build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*63]);
             }
@@ -353,11 +377,14 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                             C += d0*d0 + d1*d1 + d2*d2;
                             #ifdef OPCOUNT
                                 op_count += 3 + 6; // without index calc
+                                fadd_count += 3; 
+                                ffma_count += 3; // x2 for fma
                             #endif
                         }
                 
                         #ifdef OPCOUNT
                             op_count += 1; // comparison
+                            fcmp_count += 1; 
                         #endif
                         if (C < bestC) {
                             bestC = C;
@@ -372,6 +399,8 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 int src_base = PIXEL_TO_IDX(bx, by, wa[L], 0);
                 #ifdef OPCOUNT
                     op_count += 2*4; // 4 for PIXEL_TO_IDX
+                    iadd_count += 2*2; 
+                    imul_count += 2*2; 
                 #endif
                 int r0 = Ga[L][src_base];
                 int r1 = Ga[L][src_base + 1];
