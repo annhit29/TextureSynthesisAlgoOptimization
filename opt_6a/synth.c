@@ -325,9 +325,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         for (int x = 0; x < H; x++) {
             for (int y = 0; y < Wa; y++) {
                 #ifdef OPCOUNT
-                    op_count += 4; 
+                    op_count += 3; 
                     iadd_count += 1; 
-                    imul_count += 3; 
+                    imul_count += 2; 
                 #endif
                 build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*63]);
             }
