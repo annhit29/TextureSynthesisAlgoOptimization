@@ -29,6 +29,7 @@
     unsigned long fadd_count;
     unsigned long fmul_count;
     unsigned long fcmp_count; 
+    unsigned long read_count;
 #endif
 
 #define PIXEL_TO_IDX(x, y, size, c) ((x * size + y) * CHANNELS + c)

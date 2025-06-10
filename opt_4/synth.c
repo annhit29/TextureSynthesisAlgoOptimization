@@ -29,6 +29,7 @@
     unsigned long fadd_count;
     unsigned long fmul_count;
     unsigned long fcmp_count; 
+    unsigned long read_count;
 #endif
 
 // 5×5 Gaussian kernel normalized by 1/256
