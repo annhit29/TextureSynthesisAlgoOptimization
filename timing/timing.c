@@ -388,7 +388,7 @@ int main(int argc, char **argv) {
     // fprintf(file_opcount, "Op Count"); 
     fprintf(file_opcount, OPT_VER); 
 
-    fprintf(file_instrmix, "Output Size, op_count, iadd_count, imul_count, idiv_count, imod_count, ishf_count, fadd_count, fmul_count, ffma_count, fcmp_count\n");
+    fprintf(file_instrmix, "Output Size, op_count, iadd_count, imul_count, idiv_count, imod_count, ishf_count, fadd_count, fmul_count, ffma_count, fcmp_count, read_count\n");
     #endif
     
 
@@ -401,7 +401,7 @@ int main(int argc, char **argv) {
         printf("COUNT OPS FOR OUTPUT SIZE %d\n", output_size); 
         op_count = 0; 
         iadd_count = 0; imul_count = 0; idiv_count = 0; imod_count = 0; ishf_count = 0; 
-        fadd_count = 0; fmul_count = 0; ffma_count = 0; fcmp_count = 0; 
+        fadd_count = 0; fmul_count = 0; ffma_count = 0; fcmp_count = 0; read_count = 0; 
         #endif
 
 
@@ -428,7 +428,7 @@ int main(int argc, char **argv) {
         #ifdef OPCOUNT
         // Write op count to opcount csv file
         fprintf(file_opcount, ", %lu", op_count);
-        fprintf(file_instrmix, "%d, %lu, %lu, %lu, %lu, %lu, %lu, %lu, %lu, %lu, %lu\n", output_size, op_count, iadd_count, imul_count, idiv_count, imod_count, ishf_count, fadd_count, fmul_count, ffma_count, fcmp_count);
+        fprintf(file_instrmix, "%d, %lu, %lu, %lu, %lu, %lu, %lu, %lu, %lu, %lu, %lu, %lu\n", output_size, op_count, iadd_count, imul_count, idiv_count, imod_count, ishf_count, fadd_count, fmul_count, ffma_count, fcmp_count, read_count);
         #endif
 
 

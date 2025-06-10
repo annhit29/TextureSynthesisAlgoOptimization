@@ -29,6 +29,7 @@
     unsigned long fadd_count;
     unsigned long fmul_count;
     unsigned long fcmp_count; 
+    unsigned long read_count;
 #endif
 
 #define PIXEL_TO_IDX(x, y, size, c) ((x * size + y) * CHANNELS + c)
@@ -96,9 +97,15 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
     // Level 0 = original
     widths[0] = heights[0] = size;
     memcpy(pyr[0], image, sizeof(int)*size*size*CHANNELS);
+    #ifdef OPCOUNT
+        read_count += sizeof(int)*size*size*CHANNELS;
+    #endif
     
     // Build subsequent levels by blur→downsample
     int *current = pyr[0];
+    #ifdef OPCOUNT
+        read_count += sizeof(int*);
+    #endif
     int cw = size, ch = size;
 
     // actual computation
@@ -127,6 +134,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                             imul_count += 2; // PIXEL_TO_IDX
                             imod_count += 2; // for ii and jj
                             ffma_count += 3; // sum (x2 for fma)
+                            read_count += sizeof(double) + 3*sizeof(int);
                         #endif 
                     }
                 }
@@ -150,6 +158,9 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
         widths[L] = nw;
         heights[L] = nh;
         int *down = pyr[L];
+        #ifdef OPCOUNT
+            read_count += sizeof(int*);
+        #endif
         for (int i = 0; i < nh; i++) {
             for (int j = 0; j < nw; j++) {
                 // unroll by CHANNELS then do scalar replacement:
@@ -165,6 +176,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                     op_count += 2 * 4; // 4 for PIXEL_TO_IDX
                     iadd_count += 2*2; 
                     imul_count += 2*2; 
+                    read_count += 3*sizeof(double);
                 #endif 
             }
         }
@@ -183,6 +195,9 @@ static int build_neighborhood(
     const int neigh_n = (2*neigh_w) + (neigh_w/2); 
 
     int h = heights[L], w = widths[L];
+    #ifdef OPCOUNT
+        read_count += 2*sizeof(int);
+    #endif
     int count = 0;
     int triple_count=0;
     // lower level neighbors
@@ -200,6 +215,7 @@ static int build_neighborhood(
             iadd_count += 2*2 + 2 + 2*2; 
             imod_count += 2; // 1 for xi,yj
             imul_count += 2 + 1; 
+            read_count += 5*sizeof(int);
         #endif
         
         count++;
@@ -207,6 +223,9 @@ static int build_neighborhood(
     // upper level neighbors
     if (L < levels-1) {
         int h2 = heights[L+1], w2 = widths[L+1];
+        #ifdef OPCOUNT
+            read_count += 2*sizeof(int);
+        #endif
         for (int k = 0; k < up_n; k++) {
             // unroll by CHANNELS then do scalar replacement:
             int xi = ((x/2) + up_neigh[k][0] + h2) % h2;
@@ -222,6 +241,7 @@ static int build_neighborhood(
                 iadd_count += 4 + 2 + (1 + 2*3); 
                 imod_count += 2; 
                 imul_count += 2 + 1; 
+                read_count += 5*sizeof(int);
             #endif
 
             count++;
@@ -293,6 +313,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         Is = alloc_int_buf(outputSize, outputSize, CHANNELS);
         for (int i = 0; i < outputSize*outputSize*CHANNELS; i++)
             Is[i] = noise[i];
+            #ifdef OPCOUNT
+                read_count += sizeof(unsigned char);
+            #endif
         stbi_image_free(noise);
     }
     else {
@@ -327,6 +350,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         //in opt2 or 3: def precompute_Na_neighborhood: also removed unnecessary parameters `xs` and `ys`, and removed assignment to `Na` of `build_neighborhood` return value
         int H = ha[L];
         int Wa=wa[L];
+        #ifdef OPCOUNT
+            read_count += 4*sizeof(int);
+        #endif
         for (int x = 0; x < H; x++) {
             for (int y = 0; y < Wa; y++) {
                 #ifdef OPCOUNT
@@ -339,7 +365,13 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
         }
 
         for (int xs = 0; xs < hs[L]; xs++) {
+            #ifdef OPCOUNT
+                read_count += sizeof(int);
+            #endif
             for (int ys = 0; ys < ws[L]; ys++) {
+                #ifdef OPCOUNT
+                    read_count += sizeof(int);
+                #endif
                 // Inline find_best_match:
                 /* Find the best‐matching pixel in Ga (original pyramid) for
                 neighborhood at (xs,ys) in synthesized pyramid Gs at level L. */
@@ -370,6 +402,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                                 op_count += 3 + 6; // without index calc
                                 fadd_count += 3; 
                                 ffma_count += 3; // x2 for fma
+                                read_count += 6*sizeof(int);
                             #endif
                         }
                 
@@ -392,6 +425,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                     op_count += 2*4; // 4 for PIXEL_TO_IDX
                     iadd_count += 2*2; 
                     imul_count += 2*2; 
+                    read_count += 5*sizeof(int);
                 #endif
                 int r0 = Ga[L][src_base];
                 int r1 = Ga[L][src_base + 1];
@@ -408,6 +442,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
     // the final synthesized image is Gs[0]
     int *out = Gs[0];
+    #ifdef OPCOUNT
+        read_count += sizeof(int);
+    #endif
 
     // free other levels
     for (int i = 1; i < levels; i++) {
