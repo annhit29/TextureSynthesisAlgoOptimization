@@ -106,7 +106,7 @@ static void gaussian_pyramid(int *image, int size, int channels, int levels, int
                                 iadd_count += 6; // for ii and jj 
                                 imod_count += 2; // for ii and jj
                                 ffma_count += 1; // sum (x2 for fma)
-                                read_count += sizeof(double) + sizeof(int)
+                                read_count += sizeof(double) + sizeof(int);
                             #endif 
 
                         }

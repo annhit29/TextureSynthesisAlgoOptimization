@@ -101,7 +101,7 @@ static void gaussian_pyramid(int *image, int size, int channels, int levels, int
     widths[0] = heights[0] = size;
     memcpy(pyr[0], image, sizeof(int)*size*size*channels);
     #ifdef OPCOUNT
-        read_count += sizeof(int)*size*size*channel;
+        read_count += sizeof(int)*size*size*channels;
     #endif
 
     // Build subsequent levels by blur→downsample
