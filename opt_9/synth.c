@@ -733,7 +733,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     int offset0_2 = offset0 * 2;
     #ifdef OPCOUNT
         op_count += 1;
-        read_count += sizeof(int)
+        read_count += sizeof(int);
     #endif
     for (int i = 0;i < outputSize; i++) {
         for (int j = 0; j < outputSize; j++) {
