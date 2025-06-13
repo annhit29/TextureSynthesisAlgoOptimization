@@ -461,6 +461,7 @@ static int build_neighborhood(
 // The main texture‐synthesis routine.
 // Ia: input texture (size×size), levels; OUTPUT_SIZE is used for the white‐noise init.
 static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
+    printf("Texture Synthesis Optimization 9\n");
     //-----------dynamically allocate all pyramids and buffers-----------
     int *Ga[levels];
     int *Gs[levels];

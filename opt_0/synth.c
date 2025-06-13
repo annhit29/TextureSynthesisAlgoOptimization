@@ -258,6 +258,7 @@ static void find_best_match(
 // The main texture‐synthesis routine.
 // Ia: input texture (size×size), levels; OUTPUT_SIZE is used for the white‐noise init.
 static int *texture_synthesis(int *Ia, int size, int outputSize, int channels, int levels) {
+    printf("Texture Synthesis Optimization 0\n");
     //-----------dynamically allocate all pyramids and buffers-----------
     int *Ga[LEVELS];
     int *Gs[LEVELS];
