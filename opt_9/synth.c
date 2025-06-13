@@ -25,11 +25,12 @@
     unsigned long idiv_count; 
     unsigned long imod_count; 
     unsigned long ishf_count; 
+    unsigned long icmp_count; 
 
     unsigned long ffma_count;
     unsigned long fadd_count;
     unsigned long fmul_count;
-    unsigned long fcmp_count; 
+
     unsigned long read_count;
 #endif
 
@@ -618,7 +619,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 int Ns[63]; //future opt: replace `21*3` with `63`
                 int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
                 
-                double bestC = 1e300; 
+                int bestC=INT_MAX;  
                 int bx = 0, by = 0;
 
                 // actual computation
@@ -632,52 +633,46 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
                         // -----------------------------------------------------
                         // Vectorized sum of squared differences
-                        __m256d C_vec = _mm256_setzero_pd();
+                        __m128i C_vec = _mm_setzero_si128();
                         #ifdef OPCOUNT
                             op_count += 4; // _mm256_setzero_pd()
                         #endif
                         int cnt = 0;
+                        __m128i d0_vec;
+                        __m128i d1_vec;
+                        __m128i d2_vec;
                         for (int i = 0; i < nNs / 4; i += 4) {
-                            __m256d pNa_vec = _mm256_cvtepi32_pd(
-                                _mm_load_si128((__m128i*)&pNa[i]));
-                            __m256d Ns_vec = _mm256_cvtepi32_pd(
-                                _mm_load_si128((__m128i*)&Ns[i]));
-                            __m256d d0_vec = _mm256_sub_pd(pNa_vec, Ns_vec);
-                            C_vec = _mm256_fmadd_pd(d0_vec, d0_vec, C_vec);
+                            __m128i pNa_vec = _mm_loadu_si128((__m128i*)&pNa[i]);
+                            __m128i Ns_vec = _mm_load_si128((__m128i*)&Ns[i]);
+                            d0_vec = _mm_sub_epi32(pNa_vec, Ns_vec);
+                            C_vec = _mm_add_epi32(C_vec, _mm_mullo_epi32(d0_vec,d0_vec));
 
-                            pNa_vec = _mm256_cvtepi32_pd(
-                                _mm_load_si128((__m128i*)&pNa[21 + i]));
-                            Ns_vec = _mm256_cvtepi32_pd(
-                                _mm_load_si128((__m128i*)&Ns[21 + i]));
-                            __m256d d1_vec = _mm256_sub_pd(pNa_vec, Ns_vec);                         
-                            C_vec = _mm256_fmadd_pd(d1_vec, d1_vec, C_vec);
+                            pNa_vec = _mm_loadu_si128((__m128i*)&pNa[21 + i]);
+                            Ns_vec = _mm_load_si128((__m128i*)&Ns[21 + i]);
+                            d1_vec = _mm_sub_epi32(pNa_vec, Ns_vec);                         
+                            C_vec = _mm_add_epi32(C_vec, _mm_mullo_epi32(d1_vec,d1_vec));
 
-                            pNa_vec = _mm256_cvtepi32_pd(
-                                _mm_load_si128((__m128i*)&pNa[42 + i]));
-                            Ns_vec = _mm256_cvtepi32_pd(
-                                _mm_load_si128((__m128i*)&Ns[42 + i]));
-                            __m256d d2_vec = _mm256_sub_pd(pNa_vec, Ns_vec);
-                            C_vec = _mm256_fmadd_pd(d2_vec, d2_vec, C_vec);
+                            pNa_vec = _mm_loadu_si128((__m128i*)&pNa[42 + i]);
+                            Ns_vec = _mm_load_si128((__m128i*)&Ns[42 + i]);
+                            d2_vec = _mm_sub_epi32(pNa_vec, Ns_vec);
+                            C_vec = _mm_add_epi32(C_vec, _mm_mullo_epi32(d2_vec,d2_vec));
 
                             cnt += 4;
                             #ifdef OPCOUNT
-                                op_count += 3 * 4 * 4; // 3 * 4 of _mm256_cvtepi32_pd() and _mm256_load_si128()
-                                op_count += 3 * 4; // for _mm256_sub_pd()
-                                op_count += 3 * 8; // for _mm256_fmadd_pd()
+                                op_count += 6 * 4; // 6 * _mm_load[u]_si128()
+                                op_count += 3 * 4; // for _mm_sub_epi32()
+                                op_count += 3 * 2 * 4; // for _mm_add_epi32() + _mm_mullo_epi32()
                                 op_count += 1; // for cnt += 4
                                 read_count += 6*(4*sizeof(int));
                             #endif
                         }
                         // Horizontal add to get the final C value
-                        __m256d hadd = _mm256_hadd_pd(C_vec, C_vec);
-                        __m128d low = _mm256_castpd256_pd128(hadd);
-                        __m128d high = _mm256_extractf128_pd(hadd, 1);
-                        __m128d sum_final = _mm_add_pd(low, high);
-                        double C = _mm_cvtsd_f64(sum_final);
+                        int C = _mm_extract_epi32(C_vec,0); 
+                        C += _mm_extract_epi32(C_vec,1); 
+                        C += _mm_extract_epi32(C_vec,2); 
+                        C += _mm_extract_epi32(C_vec,3); 
                         #ifdef OPCOUNT
-                            op_count += 1 * 4; // for _mm256_hadd_pd()
-                            op_count += 2 * 2; // for _mm256_extractf128_pd() and _mm_add_pd()
-                            op_count += 1; // for C = _mm_cvtsd_f64()
+                            op_count += 4 * 1; // for 4 * _mm_extract_epi32() -- extract 1 elem
                         #endif
                         // -----------------------------------------------------
 

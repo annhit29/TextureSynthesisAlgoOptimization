@@ -24,11 +24,12 @@
     unsigned long idiv_count; 
     unsigned long imod_count; 
     unsigned long ishf_count; 
+    unsigned long icmp_count; 
 
     unsigned long ffma_count;
     unsigned long fadd_count;
     unsigned long fmul_count;
-    unsigned long fcmp_count; 
+
     unsigned long read_count;
 #endif
 
@@ -343,7 +344,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 int Ns[63]; //future opt: replace `21*3` with `63`
                 int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
                 
-                double bestC=1e300; 
+                int bestC=INT_MAX;  
                 int bx = 0, by = 0;
                 int triple_i = 0;
                 // actual computation
@@ -354,24 +355,24 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                         // Inline Sum of squared differences between two neighborhoods Na, Ns of length n
                         // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
                         int *pNa = &Na[(x*H+y)*63];
-                        double C = 0.0;
+                        int C = 0;
                         for (int i = 0; i < nNs; i++) {
                             triple_i = i*3;
                             // unroll by CHANNELS then do scalar replacement:
-                            double d0 = pNa[triple_i] - Ns[triple_i];
-                            double d1 = pNa[triple_i + 1] - Ns[triple_i+ 1];
-                            double d2 = pNa[triple_i + 2] - Ns[triple_i + 2];
+                            int d0 = pNa[triple_i] - Ns[triple_i];
+                            int d1 = pNa[triple_i + 1] - Ns[triple_i+ 1];
+                            int d2 = pNa[triple_i + 2] - Ns[triple_i + 2];
                             C += d0*d0 + d1*d1 + d2*d2;
                             #ifdef OPCOUNT
                                 op_count += 3 + 6; // without index calc
-                                fadd_count += 3; 
-                                ffma_count += 3; // x2 for fma
+                                iadd_count += 6; 
+                                imul_count += 3;
                             #endif
                         }
                 
                         #ifdef OPCOUNT
                             op_count += 1; // comparison
-                            fcmp_count += 1; 
+                            icmp_count += 1; 
                         #endif
                         if (C < bestC) {
                             bestC = C;

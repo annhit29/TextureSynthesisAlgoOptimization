@@ -29,11 +29,12 @@
     unsigned long idiv_count; 
     unsigned long imod_count; 
     unsigned long ishf_count; 
+    unsigned long icmp_count; 
 
     unsigned long ffma_count;
     unsigned long fadd_count;
     unsigned long fmul_count;
-    unsigned long fcmp_count; 
+
     unsigned long read_count;
 #endif
 
@@ -340,12 +341,10 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
     // 3) synthesize from top level down
     //actual computation
-    __m256d C_vec;
-    __m256d RgbR_Na; __m256d RgbR_Ns; __m256d RgbR; 
-    __m256d GbrG_Na; __m256d GbrG_Ns; __m256d GbrG; 
-    __m256d BrgB_Na; __m256d BrgB_Ns; __m256d BrgB;
-    __m256d hadd;
-    __m128d low; __m128d high; __m128d sum_final;
+    __m128i C_vec;
+    __m128i RgbR_Na; __m128i RgbR_Ns; __m128i RgbR; 
+    __m128i GbrG_Na; __m128i GbrG_Ns; __m128i GbrG; 
+    __m128i BrgB_Na; __m128i BrgB_Ns; __m128i BrgB;
     for (int L = levels-1; L >= 0; L--) {
         printf("Level %d (%dx%d)…\n", L, ws[L], hs[L]); //future opt: w/o printing will be faster
         
@@ -381,7 +380,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 int Ns[63]; //future opt: replace `21*3` with `63`
                 int nNs = build_neighborhood(Gs, ws, hs, levels, L, xs, ys, Ns);
                 
-                double bestC=1e300; 
+                int bestC=INT_MAX; 
                 int bx = 0, by = 0;
                 int triple_i = 0;
                 int RgbR_offs, GbrG_offs, BrgB_offs;
@@ -394,12 +393,10 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                         // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.            
                         int *pNa = &Na[(x*H+y)*63];
 
-                        double C = 0.0;
-                        C_vec = _mm256_setzero_pd();
+                        int C = 0;
+                        C_vec = _mm_setzero_si128();
                         #ifdef OPCOUNT
-                            // op_count += 4; // _mm256_setzero_pd()
-                            // text_synth_op_count += 4; 
-                            // vect_op_count += 4; 
+                            op_count += 4; // _mm256_setzero_pd()
                         #endif
 
                         int i = 0; 
@@ -409,25 +406,22 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                             BrgB_offs = RgbR_offs + 8; // idx of pixel 2
 
 
-                            RgbR_Na = _mm256_cvtepi32_pd(_mm_loadu_si128(
-                                (__m128i*)&pNa[RgbR_offs]));
-                            RgbR_Ns = _mm256_cvtepi32_pd(_mm_load_si128(
-                                (__m128i*)( &Ns[RgbR_offs])));
+                            RgbR_Na = _mm_loadu_si128(
+                                (__m128i*)&pNa[RgbR_offs]);
+                            RgbR_Ns = _mm_load_si128(
+                                (__m128i*)( &Ns[RgbR_offs]));
                             // GbrG
-                            GbrG_Na = _mm256_cvtepi32_pd(_mm_loadu_si128(
-                                (__m128i*)(&pNa[GbrG_offs])));
-                            GbrG_Ns = _mm256_cvtepi32_pd(_mm_load_si128(
-                                (__m128i*)( &Ns[GbrG_offs])));
+                            GbrG_Na = _mm_loadu_si128(
+                                (__m128i*)(&pNa[GbrG_offs]));
+                            GbrG_Ns = _mm_load_si128(
+                                (__m128i*)( &Ns[GbrG_offs]));
                             // BrgB
-                            BrgB_Na = _mm256_cvtepi32_pd(_mm_loadu_si128(
-                                (__m128i*)(&pNa[BrgB_offs])));
-                            BrgB_Ns = _mm256_cvtepi32_pd(_mm_load_si128(
-                                (__m128i*)( &Ns[BrgB_offs])));
+                            BrgB_Na = _mm_loadu_si128(
+                                (__m128i*)(&pNa[BrgB_offs]));
+                            BrgB_Ns = _mm_load_si128(
+                                (__m128i*)( &Ns[BrgB_offs]));
                             #ifdef OPCOUNT
-                                // op_count += 6 * (2 * 4); 
-                                // text_synth_op_count += 6 * (2 * 4); 
-                                // vect_op_count += 6 * (2 * 4); 
-                                op_count += 6 * 4; 
+                                op_count += 6 * 4; // 6 * _mm_load[u]_si128()
                                 text_synth_op_count += 6 * 4; 
                                 vect_op_count += 6 * 4; 
                                 read_count += 6*(4*sizeof(int));
@@ -437,38 +431,38 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
                             // COMPUTE ----
                             // RgbR
-                            RgbR = _mm256_sub_pd(RgbR_Na, RgbR_Ns); 
-                            C_vec = _mm256_fmadd_pd(RgbR, RgbR, C_vec); 
+                            RgbR = _mm_sub_epi32(RgbR_Na, RgbR_Ns); 
+                            C_vec = _mm_add_epi32(C_vec, _mm_mullo_epi32(RgbR, RgbR));
                             // GbrG
-                            GbrG = _mm256_sub_pd(GbrG_Na, GbrG_Ns); 
-                            C_vec = _mm256_fmadd_pd(GbrG, GbrG, C_vec); 
+                            GbrG = _mm_sub_epi32(GbrG_Na, GbrG_Ns); 
+                            C_vec = _mm_add_epi32((C_vec), _mm_mullo_epi32(GbrG,GbrG)); 
                             // BrgB
-                            BrgB = _mm256_sub_pd(BrgB_Na, BrgB_Ns); 
-                            C_vec = _mm256_fmadd_pd(BrgB, BrgB, C_vec); 
+                            BrgB = _mm_sub_epi32(BrgB_Na, BrgB_Ns); 
+                            C_vec = _mm_add_epi32((C_vec), _mm_mullo_epi32(BrgB, BrgB)); 
                             #ifdef OPCOUNT
-                                op_count += (3 * 4) + (3 * 4 * 2);
+                                op_count += (3 * 4) + (3 * 2 * 4);
                                 text_synth_op_count += (3 * 4) + (3 * 4 * 2);
                                 vect_op_count += (3 * 4) + (3 * 4 * 2);
                             #endif
                         }
-                        hadd = _mm256_hadd_pd(C_vec, C_vec); // 4 ops
-                        low = _mm256_castpd256_pd128(hadd); // 0 ops (only for compilation, does not generate any instructions)
-                        high = _mm256_extractf128_pd(hadd, 1); // 2 ops
-                        sum_final = _mm_add_pd(low, high); // 2 ops
-                        C = _mm_cvtsd_f64(sum_final); // 1 ops
+                        C += _mm_extract_epi32(C_vec,0); 
+                        C += _mm_extract_epi32(C_vec,1); 
+                        C += _mm_extract_epi32(C_vec,2); 
+                        C += _mm_extract_epi32(C_vec,3); 
+
                         #ifdef OPCOUNT
-                            op_count += 4 + 2 + 2 + 1; 
-                            text_synth_op_count += 4 + 2 + 2 + 1; 
-                            vect_op_count += 4 + 2 + 2 + 1; 
+                            op_count += 4 * 1; 
+                            text_synth_op_count += 4; 
+                            vect_op_count += 4; 
                         #endif
 
                         for (; i < nNs; i++) {
 
                             triple_i = i*3;
                             // unroll by CHANNELS then do scalar replacement:
-                            double d0 = pNa[triple_i] - Ns[triple_i];
-                            double d1 = pNa[triple_i + 1] - Ns[triple_i+ 1];
-                            double d2 = pNa[triple_i + 2] - Ns[triple_i + 2];
+                            int d0 = pNa[triple_i] - Ns[triple_i];
+                            int d1 = pNa[triple_i + 1] - Ns[triple_i+ 1];
+                            int d2 = pNa[triple_i + 2] - Ns[triple_i + 2];
                             C += d0*d0 + d1*d1 + d2*d2;
                             #ifdef OPCOUNT
                                 op_count += 3 + 6; // without index calc

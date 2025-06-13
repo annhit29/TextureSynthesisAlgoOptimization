@@ -27,11 +27,11 @@
     unsigned long idiv_count; 
     unsigned long imod_count; 
     unsigned long ishf_count; 
+    unsigned long icmp_count; 
 
     unsigned long ffma_count;
     unsigned long fadd_count;
     unsigned long fmul_count;
-    unsigned long fcmp_count; 
 
     unsigned long read_count;
 #endif
@@ -228,16 +228,16 @@ static int build_neighborhood(
 
 // Sum of squared differences between two neighborhoods Na, Ns of length n
 // Na and Ns are 2D arrays of size n*channels, where n is the number of neighbors.
-static double match_neighborhood(const int *Na, const int *Ns, int n, int channels) {
-    double C = 0.0;
+static int match_neighborhood(const int *Na, const int *Ns, int n, int channels) {
+    int C = 0;
     for (int i = 0; i < n; i++) {
         for (int c = 0; c < channels; c++) {
-            double d = Na[i*channels+c] - Ns[i*channels+c];
+            int d = Na[i*channels+c] - Ns[i*channels+c];
             C += d*d;
             #ifdef OPCOUNT
                 op_count += 1 + 2; // without index calc
-                fadd_count += 1; 
-                ffma_count += 1; // x2 for fma
+                iadd_count += 2; 
+                imul_count += 1; 
                 read_count += 2*sizeof(int);
             #endif
         }
@@ -257,7 +257,7 @@ static void find_best_match(
     int Ns[21][channels];
     int nNs = build_neighborhood(Gs, ws, hs, channels, levels, L, xs, ys, &Ns[0][0]);
 
-    double bestC = 1e300;
+    int bestC=INT_MAX; 
     int bx = 0, by = 0;
     int H = ha[L], W = wa[L];
     #ifdef OPCOUNT
@@ -268,10 +268,10 @@ static void find_best_match(
     for (int x = 0; x < H; x++) {
         for (int y = 0; y < W; y++) {
             int nNa = build_neighborhood(Ga, wa, ha, channels, levels, L, x, y, &Na[0][0]);
-            double C = match_neighborhood(&Na[0][0], &Ns[0][0], nNa, channels);
+            int C = match_neighborhood(&Na[0][0], &Ns[0][0], nNa, channels);
             #ifdef OPCOUNT
                 op_count += 1; // comparison
-                fcmp_count += 1; 
+                icmp_count += 1; 
             #endif
             if (C < bestC) {
                 bestC = C;
