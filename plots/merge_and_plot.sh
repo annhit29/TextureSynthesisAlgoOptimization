@@ -14,4 +14,4 @@ combined_name=$3
 python3 ../merge_csv.py $result_name $combined_name
 
 # create the plots
-../plots_presentation.sh
+../create_plots_unbounded.sh
