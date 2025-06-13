@@ -82,7 +82,7 @@
     #define OUTPUT_SIZES 96
     // #define NUM_OUTPUT_SIZES 1
 #else
-    #define OUTPUT_SIZES 96, 128, 160, 192, 224, 256, 288, 384
+    #define OUTPUT_SIZES 96, 128, 160, 192, 224, 256//, 288, 384
     // #define NUM_OUTPUT_SIZES 6
 #endif
 
