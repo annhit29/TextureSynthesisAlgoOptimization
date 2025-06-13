@@ -792,7 +792,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 
                         #ifdef OPCOUNT
                             op_count += 1; // comparison
-                            icomp_count += 1;
+                            icmp_count += 1;
                         #endif
                         if (C < bestC) {
                             bestC = C;

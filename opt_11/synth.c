@@ -140,7 +140,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                         sum2 += kval * p2;
                         #ifdef OPCOUNT
                             op_count += (2*4) + 4 + (3*2); // 4 for PIXEL_TO_IDX
-                            iadd_count += (2*3) + 2 + 3
+                            iadd_count += (2*3) + 2 + 3;
                             imul_count += (2*3) + 2 + 3;
                             gaussian_op_count += (2*4) + 4 + (3 * 2);
 
