@@ -26,13 +26,16 @@
     unsigned long imul_count; 
     unsigned long idiv_count; 
     unsigned long imod_count; 
-    unsigned long ishf_count; 
-    unsigned long icmp_count; 
+    unsigned long ishf_count;
+    unsigned long icmp_count;  
+    unsigned long iother_vec_count; // for vectorized operations, e.g. _mm_load_si128()
 
     unsigned long ffma_count;
     unsigned long fadd_count;
     unsigned long fmul_count;
-
+    unsigned long fother_vec_count; // for vectorized operations
+                                    // e.g. _mm256_cvtepi32_pd(), _mm256_extractf128_pd()
+    
     unsigned long read_count;
 #endif
 
