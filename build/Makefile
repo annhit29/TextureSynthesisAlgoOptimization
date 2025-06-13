@@ -129,4 +129,4 @@ compiler_ver:
 clean:
 	rm -f timing_baseline timing_opt_* opcount_*
 
-.PHONY: all clean run run_output run_opcount all_timing all_opcount
+.PHONY: all clean run run_output run_opcount all_timing all_opcount compiler_ver
