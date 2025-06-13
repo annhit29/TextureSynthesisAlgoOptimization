@@ -2,7 +2,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-OUTPUT_SIZES = [96, 128, 160, 192, 224, 256]
+OUTPUT_SIZES = [96, 128, 160, 192, 224, 256, 288, 384]
 
 """
 MSE should be 0.

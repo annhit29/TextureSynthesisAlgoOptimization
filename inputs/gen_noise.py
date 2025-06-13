@@ -1,7 +1,7 @@
 import numpy as np
 from PIL import Image
 
-output_sizes = [96,128,160,192,224,256]
+output_sizes = [96,128,160,192,224,256,288,384]
 chan = 3
 
 rng = np.random.default_rng() # seed = none seed = 42
