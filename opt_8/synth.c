@@ -135,10 +135,9 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                         sum2 += kval * p2;
                         #ifdef OPCOUNT
                             op_count += (2*4) + 4 + (3 * 2); // 4 for PIXEL_TO_IDX
-                            iadd_count += 3 + 3 + 2; // for ii and jj, 
-                            imul_count += 2; // PIXEL_TO_IDX
+                            iadd_count += (2*3) + 2 + 3; // for ii and jj, 
+                            imul_count += 2 + 3; // PIXEL_TO_IDX
                             imod_count += 2; // for ii and jj
-                            ffma_count += 3; // sum (x2 for fma)
                         #endif 
                     }
                 }
@@ -159,7 +158,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
         int nw = cw >> 1, nh = ch >> 1;
         #ifdef OPCOUNT
             op_count += 2; 
-            idiv_count += 2; 
+            ishf_count += 2; 
         #endif 
         widths[L] = nw;
         heights[L] = nh;
@@ -382,9 +381,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                             int d2 = pNa[triple_i + 2] - Ns[triple_i + 2];
                             C += d0*d0 + d1*d1 + d2*d2;
                             #ifdef OPCOUNT
-                                op_count += 3 + 6; // without index calc
+                                op_count += 1 + 3 + 6; // without index calc
                                 iadd_count += 6; 
-                                imul_count += 3;
+                                imul_count += 1 + 3;
                             #endif
                         }
                 

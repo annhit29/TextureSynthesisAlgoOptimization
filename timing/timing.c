@@ -388,7 +388,7 @@ int main(int argc, char **argv) {
     // fprintf(file_opcount, "Op Count"); 
     fprintf(file_opcount, OPT_VER); 
 
-    fprintf(file_instrmix, "Output Size,op_count,iop_count,flop_count,iadd_count,imul_count,idiv_count,imod_count,ishf_count,icmp_count,fadd_count,fmul_count,ffma_count,read_count\n");
+    fprintf(file_instrmix, "Output Size,op_count,iop_count,flop_count,iadd_count,imul_count,idiv_count,imod_count,ishf_count,icmp_count,iother_vec_count,fadd_count,fmul_count,ffma_count,fother_vec_count,read_count\n");
     #endif
     
 
@@ -400,8 +400,8 @@ int main(int argc, char **argv) {
         // Reset op count
         printf("COUNT OPS FOR OUTPUT SIZE %d\n", output_size); 
         op_count = 0; 
-        iadd_count = 0; imul_count = 0; idiv_count = 0; imod_count = 0; ishf_count = 0; icmp_count = 0; 
-        fadd_count = 0; fmul_count = 0; ffma_count = 0; 
+        iadd_count = 0; imul_count = 0; idiv_count = 0; imod_count = 0; ishf_count = 0; icmp_count = 0; iother_vec_count = 0; 
+        fadd_count = 0; fmul_count = 0; ffma_count = 0; fother_vec_count = 0; 
         read_count = 0; 
         #endif
 
@@ -429,9 +429,9 @@ int main(int argc, char **argv) {
         #ifdef OPCOUNT
         // Write op count to opcount csv file
         fprintf(file_opcount, ",%lu", op_count);
-        unsigned long iop_count = iadd_count + imul_count + idiv_count + imod_count + ishf_count + icmp_count;
-        unsigned long flop_count = fadd_count + fmul_count + 2 * ffma_count; 
-        fprintf(file_instrmix, "%d,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu\n", output_size, op_count, iop_count, flop_count, iadd_count, imul_count, idiv_count, imod_count, ishf_count, icmp_count, fadd_count, fmul_count, ffma_count, read_count);
+        unsigned long iop_count = iadd_count + imul_count + idiv_count + imod_count + ishf_count + icmp_count + iother_vec_count;
+        unsigned long flop_count = fadd_count + fmul_count + 2 * ffma_count + fother_vec_count; 
+        fprintf(file_instrmix, "%d,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu\n", output_size, op_count, iop_count, flop_count, iadd_count, imul_count, idiv_count, imod_count, ishf_count, icmp_count, iother_vec_count, fadd_count, fmul_count, ffma_count, fother_vec_count, read_count);
         #endif
 
 
