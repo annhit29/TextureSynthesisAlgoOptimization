@@ -54,8 +54,12 @@ runt_max = args.runt_max
 
 colors = list(mcolors.TABLEAU_COLORS.keys())
 colors.append('#246841') 
+colors.append("#FFE100") 
 colors.append('#654321')
 # colors = ['#ED9172','#388C73','#A3692F','#9266E0','#DBA848','#84B386','#C95751','#68703D','#96518E','#C95751','#434966','#A4B058']
+
+def color_idx(opt_ver):
+    return 0 if opt_ver == 'baseline' else (7 if opt_ver == 'opt_6a' else int(opt_ver.removeprefix('opt_')) + 1)
 
 # select optimizations
 opt_selection = ['baseline' if arg == -1 or arg == 'baseline' or arg == 'b' else f'opt_{arg}' for arg in args.opts]
@@ -100,7 +104,7 @@ def performance_plot():
     for j, opt_ver in enumerate(list(measurements.columns)):
         cycles = measurements[opt_ver]
         ops = op_counts[opt_ver]
-        color = colors[j]
+        color = colors[color_idx(opt_ver)]
 
         ax.plot(x_axis, [ops.iloc[i] / cycles.iloc[i] for i in range(len(x_axis))], color=color, linewidth=2, label=f"{opt_ver}")
 
@@ -127,7 +131,7 @@ def runtime_plot():
 
     for j, opt_ver in enumerate(list(measurements.columns)):
         cycles = measurements[opt_ver]
-        color = colors[j]
+        color = colors[color_idx(opt_ver)]
 
         ax.plot(x_axis, [cycles.iloc[i] for i in range(len(x_axis))], color=color, linewidth=2, label=f"{opt_ver}")
 
@@ -152,7 +156,7 @@ def opcount_plot():
 
     for j, opt_ver in enumerate(list(measurements.columns)):
         ops = op_counts[opt_ver]
-        color = colors[j]
+        color = colors[color_idx(opt_ver)]
 
         ax.plot(x_axis, [ops.iloc[i] for i in range(len(x_axis))], color=color, linewidth=2, label=f"{opt_ver}")
 
