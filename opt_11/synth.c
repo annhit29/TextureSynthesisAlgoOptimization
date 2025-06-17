@@ -25,7 +25,9 @@
     unsigned long gaussian_op_count;
     unsigned long bnbh_op_count; 
     unsigned long text_synth_op_count; 
+
     unsigned long vect_op_count; 
+    unsigned long scal_op_count; 
 
     unsigned long iadd_count; // integer + and -
     unsigned long imul_count; 
@@ -99,6 +101,7 @@ void precompute_offsets() {
                 iadd_count += 1; 
 
                 prep += 1; 
+                scal_op_count += 1; 
             #endif 
         }
     }
@@ -154,6 +157,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                             imul_count += 2 + 3;
 
                             gaussian_op_count += (2*4) + 4 + (3 * 2);
+                            scal_op_count += (2*4) + 4 + (3 * 2);
 
                             read_count += 4*sizeof(int);
                         #endif 
@@ -171,6 +175,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                     fmul_count += 3;
 
                     gaussian_op_count += 4 + 3;
+                    scal_op_count += 4 + 3;
                 #endif 
             }
         }
@@ -181,6 +186,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
             ishf_count += 2;
 
             gaussian_op_count += 2;
+            scal_op_count += 2; 
         #endif 
         widths[L] = nw;
         heights[L] = nh;
@@ -205,6 +211,7 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                     imul_count += 2*2;
 
                     gaussian_op_count += 2 * 4;
+                    scal_op_count += 2 * 4;
 
                     read_count += 3*sizeof(double);
                 #endif 
@@ -247,6 +254,7 @@ static int build_neighborhood(
             imul_count += 2 + 1;
 
             bnbh_op_count += (2*3) + 4 + 1 + (2*2);
+            scal_op_count += (2*3) + 4 + 1 + (2*2);
 
             read_count += 5*sizeof(int);
         #endif
@@ -277,6 +285,7 @@ static int build_neighborhood(
                 idiv_count += 2;
 
                 bnbh_op_count += (2*4) + 4 + 1 + (1 + 2*3);
+                scal_op_count += (2*4) + 4 + 1 + (1 + 2*3);
 
                 read_count += 5*sizeof(int);
             #endif
@@ -296,7 +305,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     gaussian_op_count = 0;
     bnbh_op_count = 0; 
     text_synth_op_count = 0; 
+
     vect_op_count = 0; 
+    scal_op_count = 0; 
     #endif
 
     //-----------dynamically allocate all pyramids and buffers-----------
@@ -326,6 +337,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
             ishf_count += 2;
 
             text_synth_op_count += 2; 
+            scal_op_count += 2; 
         #endif
     }
 
@@ -413,6 +425,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                     imul_count += 2;
 
                     text_synth_op_count += 3; 
+                    scal_op_count += 3; 
                 #endif
                 build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*63]);
             }
@@ -532,6 +545,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                                 imul_count += 1 + 3;
                                 
                                 text_synth_op_count += 1 + 3 + 6; // without index calc
+                                scal_op_count += 1 + 3 + 6; 
 
                                 read_count += 6*sizeof(int);
                             #endif
@@ -542,6 +556,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                             icmp_count += 1;
 
                             text_synth_op_count += 1; 
+                            scal_op_count += 1; 
                         #endif
                         if (C < bestC) {
                             bestC = C;
@@ -560,6 +575,7 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                     imul_count += 2*2;
                     
                     text_synth_op_count += 2*4;
+                    scal_op_count += 2*4; 
 
                     read_count += 2*sizeof(int);
                 #endif
@@ -589,6 +605,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
     printf("CHECK: %lu\n", op_count - prep - gaussian_op_count - bnbh_op_count - text_synth_op_count);
     printf("---------------------------------------------\n");
     printf("vect_op_count: %lu\n", vect_op_count);
+    printf("scal_op_count: %lu\n", scal_op_count);
+    printf("---------------------------------------------\n");
+    printf("CHECK: %lu\n", op_count - vect_op_count - scal_op_count);
     printf("---------------------------------------------\n");
     #endif
 
