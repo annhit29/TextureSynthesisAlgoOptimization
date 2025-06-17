@@ -19,6 +19,7 @@ parser.add_argument("--runt_min",required=False)
 parser.add_argument("--perf_max",required=False)
 parser.add_argument("--cost_max",required=False)
 parser.add_argument("--runt_max",required=False)
+parser.add_argument("--development",required=False,action='store_true')
 
 args = parser.parse_args()
 
@@ -262,9 +263,8 @@ def along_opts():
 
 along_sizes()
 
-if len(opt_selection) == 0: 
+if len(opt_selection) == 0 or args.development: 
     along_opts()
-# along_opts()
 
 # Call from the directory where you want the plots. 
 # > python3 path_to/timing/perf_plots.py csv_name plot_name optX optY ... --perf_lim p --cost_lim c runt_lim r
