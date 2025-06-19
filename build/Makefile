@@ -129,4 +129,7 @@ compiler_ver:
 clean:
 	rm -f timing_baseline timing_opt_* opcount_*
 
+del:
+	rm -f ../result_size_*.csv
+
 .PHONY: all clean run run_output run_opcount all_timing all_opcount compiler_ver
