@@ -2,7 +2,7 @@
 
 max_cost=3e11
 max_perf=5.5
-max_perf_vec=7.5
+max_perf_vec=8
 max_runt=2e11
 
 # Baseline
