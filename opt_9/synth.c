@@ -42,15 +42,6 @@
     unsigned long fmul_count;
     unsigned long fother_vec_count; // for vectorized operations
                                     // e.g. _mm256_cvtepi32_pd(), _mm256_extractf128_pd()
-
-    unsigned long vec_NA; 
-    unsigned long vec_0_5; 
-    unsigned long vec_1; 
-    unsigned long vec_2; 
-    unsigned long vec_3; 
-
-    unsigned long scal_iadd; 
-    unsigned long scal_imul; 
     
     unsigned long read_count;
 #endif
@@ -83,8 +74,6 @@ void initialize_kernel_vec() {
 
                 prep += 4; 
                 vect_op_count += 4; 
-
-                vec_NA += 1; 
             #endif
     }
 }
@@ -131,8 +120,6 @@ void precompute_offsets() {
 
                 prep += 1; 
                 scal_op_count += 1; 
-
-                scal_iadd += 1; 
             #endif 
         }
     }
@@ -170,7 +157,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
             gaussian_op_count += 2; 
             scal_op_count += 2; 
-            scal_imul += 2; 
         #endif
 
         // Upper and lower edges are handled separately
@@ -200,8 +186,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                             
                             gaussian_op_count += (2*4) + 2 + (3*2);
                             scal_op_count += (2*4) + 2 + (3*2);
-                            scal_iadd += 2*3 + 1;
-                            scal_imul += 1; 
                             
                             read_count += sizeof(double) + 3*sizeof(int);
                         #endif 
@@ -215,8 +199,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
                     gaussian_op_count += 2;
                     scal_op_count += 2; 
-                    scal_iadd += 1; 
-                    scal_imul += 1; 
                 #endif 
                 blur[out_base] = sum0;
                 blur[offset + out_base] = sum1;
@@ -247,8 +229,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
                             gaussian_op_count += (2*4) + 2 + (3*2);
                             scal_op_count += (2*4) + 2 + (3*2);
-                            scal_iadd += 2*3 + 1;
-                            scal_imul += 1; 
                             
                             read_count += sizeof(double) + 3*sizeof(int);
                         #endif 
@@ -262,8 +242,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
                     gaussian_op_count += 2;
                     scal_op_count += 2; 
-                    scal_iadd += 1; 
-                    scal_imul += 1; 
                 #endif 
                 blur[out_base] = sum0;
                 blur[offset + out_base] = sum1;
@@ -298,8 +276,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
                             gaussian_op_count += (2*4) + 2 + (3*2);
                             scal_op_count += (2*4) + 2 + (3*2);
-                            scal_iadd += 2*3 + 1;
-                            scal_imul += 1; 
                             
                             read_count += sizeof(double) + 3*sizeof(int);
                         #endif 
@@ -313,8 +289,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
                     gaussian_op_count += 2; 
                     scal_op_count += 2; 
-                    scal_iadd += 1; 
-                    scal_imul += 1; 
                 #endif 
                 blur[out_base] = sum0;
                 blur[offset + out_base] = sum1;
@@ -345,8 +319,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
                             gaussian_op_count += (2*4) + 2 + (3*2);
                             scal_op_count += (2*4) + 2 + (3*2);
-                            scal_iadd += 2*3 + 1;
-                            scal_imul += 1; 
                             
                             read_count += sizeof(double) + 3*sizeof(int);
                         #endif 
@@ -360,8 +332,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
                     gaussian_op_count += 2; 
                     scal_op_count += 2; 
-                    scal_iadd += 1; 
-                    scal_imul += 1; 
                 #endif 
                 blur[out_base] = sum0;
                 blur[offset + out_base] = sum1;
@@ -386,9 +356,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                     gaussian_op_count += 2 + 3 * 4; 
                     scal_op_count += 2;
                     vect_op_count += 3 * 4; 
-
-                    vec_3 += 3; 
-                    scal_iadd += 2; 
                 #endif
                 for (int ki = 0; ki < 5; ki++) {
                     // I tried to put this outside the loop, but the result was somehow incorrect.
@@ -408,24 +375,18 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                         op_count += 2; 
                         iadd_count += 1;
                         imul_count += 1;
-                        scal_iadd += 1; 
-                        scal_imul += 1; 
                         // for _mm256_cvtepi32_pd()
                         op_count += 3 * 4;
                         fother_vec_count += 3 * 4;
-                        vec_1 += 3; 
                         // for _mm_load_si128()
                         op_count += 3 * 4;
                         iother_vec_count += 3 * 4;
-                        vec_3 += 3; 
                         // for _mm256_fmadd_pd()
                         op_count += 3 * 8;
                         ffma_count += 3 * 4;
-                        vec_2 += 3 * 2; // fma: x2
                         // for ii++
                         op_count += 1;
                         iadd_count += 1;
-                        scal_iadd += 1; 
 
                         gaussian_op_count += 2 + 3*4 + 3*4 + 3*8 + 1; 
                         scal_op_count += 2 + 1; 
@@ -454,19 +415,15 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                     // for _mm256_hadd_pd()
                     op_count += 3 * 4; 
                     fadd_count += 3 * 4;
-                    vec_0_5 += 3; 
                     // for  _mm256_extractf128_pd()
                     op_count += 3 * 2;
                     fother_vec_count += 3 * 2;
-                    vec_1 += 3;
                     // for _mm_add_pd()
                     op_count += 3 * 2;
                     fadd_count += 3 * 2;
-                    vec_2 += 3; 
                     // for _mm_cvtsd_f64()
                     op_count += 3 * 1; 
                     fother_vec_count += 3 * 1;
-                    vec_2 += 3; 
 
                     gaussian_op_count += 3 * 4 + 3 * 2 + 3 * 2 + 3; 
                     vect_op_count += 3 * 4 + 3 * 2 + 3 * 2 + 3; 
@@ -479,7 +436,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
                 #ifdef OPCOUNT
                     op_count += 3; 
                     iadd_count += 3;
-                    scal_iadd += 3; 
 
                     gaussian_op_count += 3;
                     scal_op_count += 3;  
@@ -502,8 +458,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
                         gaussian_op_count += 2 + (3*2) + 1;
                         scal_op_count += 2 + (3*2) + 1;
-                        scal_iadd += 2; 
-                        scal_imul += 1; 
 
                         read_count += sizeof(double) + 3*sizeof(int);
                     #endif 
@@ -517,8 +471,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
                     gaussian_op_count += 2; 
                     scal_op_count += 2; 
-                    scal_iadd += 1; 
-                    scal_imul += 1; 
                 #endif 
                 blur[out_base] = sum0;
                 blur[offset + out_base] = sum1;
@@ -550,7 +502,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
             gaussian_op_count += 2; 
             scal_op_count += 2; 
-            scal_imul += 2; 
         #endif
         for (int i = 0; i < nh; i++) {
             for (int j = 0; j < nw; j++) {
@@ -570,8 +521,6 @@ static void gaussian_pyramid(int *image, int size, int levels, int **pyr, int wi
 
                     gaussian_op_count += 2 * 2; 
                     scal_op_count += 2 * 2; 
-                    scal_iadd += 2;
-                    scal_imul += 2; 
 
                     read_count += 3*sizeof(double);
                 #endif 
@@ -600,7 +549,6 @@ static int build_neighborhood(
 
         bnbh_op_count += 2; 
         scal_op_count += 2; 
-        scal_imul += 2; 
 
         read_count += 2*sizeof(int);
     #endif
@@ -621,8 +569,6 @@ static int build_neighborhood(
 
             bnbh_op_count += (2*3) + 2 + (2*2);
             scal_op_count += (2*3) + 2 + (2*2);
-            scal_iadd += (2*2) + 1 + (2*2);
-            scal_imul += 1; 
 
             read_count += 5*sizeof(int);
         #endif
@@ -650,7 +596,6 @@ static int build_neighborhood(
 
             bnbh_op_count += 2; 
             scal_op_count += 2; 
-            scal_imul += 2; 
 
             read_count += 3*sizeof(int);
         #endif
@@ -670,8 +615,6 @@ static int build_neighborhood(
 
                 bnbh_op_count += (2*3) + 2 + (1 + 2*3);
                 scal_op_count += (2*3) + 2 + (1 + 2*3);
-                scal_iadd += (2*2) + 1 + (1 + 2*3);
-                scal_imul += 1; 
                 
                 read_count += 5*sizeof(int);
             #endif
@@ -694,14 +637,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
     vect_op_count = 0; 
     scal_op_count = 0; 
-
-    vec_NA = 0; 
-    vec_0_5 = 0; 
-    vec_1 = 0; 
-    vec_2 = 0; 
-    vec_3 = 0; 
-    scal_iadd = 0; 
-    scal_imul = 0; 
     #endif
 
     //-----------dynamically allocate all pyramids and buffers-----------
@@ -739,7 +674,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
         text_synth_op_count += 2; 
         scal_op_count += 2; 
-        scal_imul += 2; 
     #endif
     for (int i = 0; i < size; i++) {
         for (int j = 0; j < size; j++) {
@@ -756,8 +690,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 
                 text_synth_op_count += 2 + 4;
                 scal_op_count += 2 + 4; 
-                scal_iadd += 1 + 2; 
-                scal_imul += 1 + 2; 
 
                 read_count += 3*sizeof(int);
             #endif
@@ -797,7 +729,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
             text_synth_op_count += 2; 
             scal_op_count += 2; 
-            scal_imul += 2; 
         #endif
         for (int i = 0; i < outputSize; i++) {
             for (int j = 0; j < outputSize; j++) {
@@ -813,8 +744,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
                     text_synth_op_count += 2 * 2; 
                     scal_op_count += 2 * 2; 
-                    scal_iadd += 2; 
-                    scal_imul += 2; 
 
                     read_count += 3*sizeof(unsigned char);
                 #endif
@@ -862,13 +791,10 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                 #ifdef OPCOUNT
                     op_count += 3; 
                     iadd_count += 1;
-                    scal_iadd += 1; 
                     imul_count += 2;
 
                     text_synth_op_count += 3; 
                     scal_op_count += 3; 
-                    scal_iadd += 1; 
-                    scal_imul += 2; 
                 #endif
                 build_neighborhood(Ga, wa, ha, levels, L, x, y, &Na[(x*H+y)*63]);
             }
@@ -889,7 +815,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
             text_synth_op_count += 4; 
             scal_op_count += 4; 
-            scal_imul += 4; 
         #endif
         for (int xs = 0; xs < hs[L]; xs++) {
             #ifdef OPCOUNT
@@ -927,8 +852,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
                             text_synth_op_count += 4; 
                             vect_op_count += 4; 
-
-                            vec_3 += 1; 
                         #endif
                         int cnt = 0;
                         __m128i d0_vec;
@@ -956,23 +879,18 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                                 // for _mm_load[u]_si128()
                                 op_count += 6 * 4;
                                 iother_vec_count += 6 * 4;
-                                vec_3 += 6; 
                                 // for _mm_sub_epi32()
                                 op_count += 3 * 4;
                                 iadd_count += 3 * 4;
-                                vec_3 += 3; 
                                 // for _mm_mullo_epi32()
                                 op_count += 3 * 4;
                                 imul_count += 3 * 4;
-                                vec_1 += 3; 
                                 // for _mm_add_epi32()
                                 op_count += 3 * 4;
                                 iadd_count += 3 * 4;
-                                vec_3 += 3; 
                                 // for cnt += 4
                                 op_count += 1;
                                 iadd_count += 1;
-                                scal_iadd += 1; 
 
                                 text_synth_op_count += 6*4 + 3*(3*4) + 1;
                                 vect_op_count += 6*4 + 3*(3*4);
@@ -992,7 +910,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
                             text_synth_op_count += 4 * 1; 
                             vect_op_count += 4 * 1; 
-                            vec_1 += 4; 
                         #endif
                         // -----------------------------------------------------
 
@@ -1009,8 +926,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
                                 text_synth_op_count += 3 + 6;
                                 scal_op_count += 3 + 6; 
-                                scal_iadd += 3 + 3; 
-                                scal_imul += 3; 
 
                                 read_count += 6*sizeof(int);
                             #endif
@@ -1040,8 +955,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
                     text_synth_op_count += 2*2; 
                     scal_op_count += 2*2; 
-                    scal_iadd += 2; 
-                    scal_imul += 2; 
                 #endif
                 int r0 = Ga[L][base_a];
                 int r1 = Ga[L][offset_a + base_a];
@@ -1071,7 +984,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
         text_synth_op_count += 2; 
         scal_op_count += 2; 
-        scal_imul += 2; 
 
         read_count += sizeof(int);
     #endif
@@ -1089,8 +1001,6 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
                 text_synth_op_count += 2*2; 
                 scal_op_count += 2*2; 
-                scal_iadd += 2; 
-                scal_imul += 2; 
 
                 read_count += 3*sizeof(int);
             #endif
