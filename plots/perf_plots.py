@@ -106,7 +106,7 @@ def performance_plot():
         ops = op_counts[opt_ver]
         color = colors[color_idx(opt_ver)]
 
-        ax.plot(x_axis, [ops.iloc[i] / cycles.iloc[i] for i in range(len(x_axis))], color=color, linewidth=2, label=f"{opt_ver}")
+        ax.plot(x_axis, [ops.iloc[i] / cycles.iloc[i] for i in range(len(x_axis))], color=color, linewidth=2, label="opt_6" if opt_ver == "opt_6a" else f"{opt_ver}")
 
         # plt.show()
     ax.legend(loc='lower center', bbox_to_anchor=(0.5, 1.05),
@@ -133,7 +133,7 @@ def runtime_plot():
         cycles = measurements[opt_ver]
         color = colors[color_idx(opt_ver)]
 
-        ax.plot(x_axis, [cycles.iloc[i] for i in range(len(x_axis))], color=color, linewidth=2, label=f"{opt_ver}")
+        ax.plot(x_axis, [cycles.iloc[i] for i in range(len(x_axis))], color=color, linewidth=2, label="opt_6" if opt_ver == "opt_6a" else f"{opt_ver}")
 
         # plt.show()
     ax.legend(loc='lower center', bbox_to_anchor=(0.5, 1.05),
@@ -158,7 +158,7 @@ def opcount_plot():
         ops = op_counts[opt_ver]
         color = colors[color_idx(opt_ver)]
 
-        ax.plot(x_axis, [ops.iloc[i] for i in range(len(x_axis))], color=color, linewidth=2, label=f"{opt_ver}")
+        ax.plot(x_axis, [ops.iloc[i] for i in range(len(x_axis))], color=color, linewidth=2, label="opt_6" if opt_ver == "opt_6a" else f"{opt_ver}")
 
         # plt.show()
     ax.legend(loc='lower center', bbox_to_anchor=(0.5, 1.05),
