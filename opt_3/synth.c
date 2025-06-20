@@ -257,9 +257,9 @@ static int match_neighborhood(const int *Na, const int *Ns, int n
         int d2 = Na[i*3+2] - Ns[i*3+2];
         C += d0*d0 + d1*d1 + d2*d2;
         #ifdef OPCOUNT
-            op_count += 3 + 6; // without index calc
+            op_count += 6 + 3 + 6; // without index calc
             iadd_count += 6; 
-            imul_count += 3;
+            imul_count += 6 + 3;
             read_count += 6*sizeof(int);
         #endif
     }

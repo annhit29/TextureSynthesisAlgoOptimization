@@ -228,9 +228,9 @@ static int match_neighborhood(const int *Na, const int *Ns, int n, int channels)
             int d = Na[i*channels+c] - Ns[i*channels+c];
             C += d*d;
             #ifdef OPCOUNT
-                op_count += 1 + 2; // without index calc
+                op_count += 2 + 1 + 2; // without index calc
                 iadd_count += 2; 
-                imul_count += 1;
+                imul_count += 2 + 1;
             #endif
         }
     }
