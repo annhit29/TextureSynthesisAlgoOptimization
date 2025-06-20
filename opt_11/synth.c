@@ -43,6 +43,12 @@
     unsigned long fother_vec_count; // for vectorized operations
                                     // e.g. _mm256_cvtepi32_pd(), _mm256_extractf128_pd()
 
+    unsigned long vec_NA; 
+    unsigned long vec_0_5; 
+    unsigned long vec_1; 
+    unsigned long vec_2; 
+    unsigned long vec_3; 
+
     unsigned long read_count;
 #endif
 
@@ -308,6 +314,12 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
     vect_op_count = 0; 
     scal_op_count = 0; 
+
+    vec_NA = 0; 
+    vec_0_5 = 0; 
+    vec_1 = 0; 
+    vec_2 = 0; 
+    vec_3 = 0; 
     #endif
 
     //-----------dynamically allocate all pyramids and buffers-----------
@@ -467,6 +479,8 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
                             text_synth_op_count += 4; 
                             vect_op_count += 4; 
+
+                            vec_3 += 1; 
                         #endif
 
                         int i = 0; 
@@ -497,6 +511,8 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                                 text_synth_op_count += 6 * 4; 
                                 vect_op_count += 6 * 4; 
 
+                                vec_3 += 6; 
+
                                 read_count += 6*(4*sizeof(int));
                             #endif
 
@@ -518,6 +534,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
 
                                 text_synth_op_count += (3 * 4) + (3 * 2 * 4);
                                 vect_op_count += (3 * 4) + (3 * 4 * 2);
+
+                                vec_3 += 6; 
+                                vec_1 += 3; 
                             #endif
                         }
                         C += _mm_extract_epi32(C_vec,0); 
@@ -529,7 +548,9 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                             iother_vec_count += 4 * 1;
 
                             text_synth_op_count += 4; 
-                            vect_op_count += 4; 
+                            vect_op_count += 4;
+                            
+                            vec_1 += 4;
                         #endif
 
                         for (; i < nNs; i++) {

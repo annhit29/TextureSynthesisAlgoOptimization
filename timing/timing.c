@@ -36,6 +36,16 @@
 #if !defined(OPT_9) || !defined(OPT_11)
     unsigned long vect_op_count = 0; 
     unsigned long scal_op_count = 0; 
+    
+    unsigned long vec_NA = 0; 
+    unsigned long vec_0_5 = 0; 
+    unsigned long vec_1 = 0; 
+    unsigned long vec_2 = 0; 
+    unsigned long vec_3 = 0; 
+#endif
+#ifndef OPT_9
+    unsigned long scal_iadd = 0; 
+    unsigned long scal_imul = 0; 
 #endif
 
 #ifdef OPT_0
@@ -393,7 +403,7 @@ int main(int argc, char **argv) {
     // fprintf(file_opcount, "Op Count"); 
     fprintf(file_opcount, OPT_VER); 
 
-    fprintf(file_instrmix, "Output Size,op_count,iop_count,flop_count,scal_op_count,vect_op_count,iadd_count,imul_count,idiv_count,imod_count,ishf_count,icmp_count,iother_vec_count,fadd_count,fmul_count,ffma_count,fother_vec_count,,%%iops,%%flops,%%scal_ops,%%vect_ops,,read_count\n");
+    fprintf(file_instrmix, "Output Size,op_count,iop_count,flop_count,scal_op_count,vect_op_count,iadd_count,imul_count,idiv_count,imod_count,ishf_count,icmp_count,iother_vec_count,fadd_count,fmul_count,ffma_count,fother_vec_count,,%%iops,%%flops,%%scal_ops,%%vect_ops,,scal_iadd,scal_imul,vec_3, vec_2, vec_1, vec_0.5, vec_NA,,read_count\n");
     #endif
     
 
@@ -440,7 +450,7 @@ int main(int argc, char **argv) {
         double percent_flop = (double)flop_count / op_count * 100.0; 
         double percent_scal = (double)scal_op_count / op_count * 100.0; 
         double percent_vect = (double)vect_op_count / op_count * 100.0; 
-        fprintf(file_instrmix, "%d,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,,%lf,%lf,%lf,%lf,,%lu\n", output_size, op_count, iop_count, flop_count, scal_op_count, vect_op_count, iadd_count, imul_count, idiv_count, imod_count, ishf_count, icmp_count, iother_vec_count, fadd_count, fmul_count, ffma_count, fother_vec_count, percent_iop, percent_flop, percent_scal, percent_vect, read_count);
+        fprintf(file_instrmix, "%d,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,,%lf,%lf,%lf,%lf,,%lu,%lu,%lu,%lu,%lu,%lu,%lu,,%lu\n", output_size, op_count, iop_count, flop_count, scal_op_count, vect_op_count, iadd_count, imul_count, idiv_count, imod_count, ishf_count, icmp_count, iother_vec_count, fadd_count, fmul_count, ffma_count, fother_vec_count, percent_iop, percent_flop, percent_scal, percent_vect, scal_iadd, scal_imul, vec_3, vec_2, vec_1, vec_0_5, vec_NA, read_count);
         #endif
 
 
