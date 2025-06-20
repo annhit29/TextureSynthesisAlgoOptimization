@@ -857,7 +857,8 @@ static int *texture_synthesis(int *Ia, int size, int outputSize, int levels) {
                         __m128i d0_vec;
                         __m128i d1_vec;
                         __m128i d2_vec;
-                        for (int i = 0; i < nNs / 4; i += 4) {
+                        // for (int i = 0; i < nNs / 4; i += 4) {
+                        for (int i = 0; i < nNs - 3; i += 4) {
                             __m128i pNa_vec = _mm_loadu_si128((__m128i*)&pNa[i]);
                             __m128i Ns_vec = _mm_load_si128((__m128i*)&Ns[i]);
                             d0_vec = _mm_sub_epi32(pNa_vec, Ns_vec);
